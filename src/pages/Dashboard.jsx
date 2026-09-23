@@ -105,8 +105,8 @@ export default function Dashboard() {
         </div>
       </header>
 
-      {/* Main content — extra bottom padding so FAB doesn't cover cards */}
-      <main className="max-w-6xl mx-auto px-4 py-6 pb-24">
+      {/* Main content — extra bottom padding so floating button doesn't cover cards */}
+      <main className="max-w-6xl mx-auto px-4 py-6 pb-28">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-2xl font-bold text-slate-800">Patients</h2>
         </div>
@@ -183,7 +183,7 @@ export default function Dashboard() {
           <p className="text-slate-500">Loading patients...</p>
         ) : patients.length === 0 ? (
           <div className="bg-white p-8 rounded-lg shadow text-center text-slate-500">
-            No patients yet. Tap the <span className="font-semibold">+</span> button to add one.
+            No patients yet. Tap <span className="font-semibold">Add Patient</span> to get started.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -219,13 +219,22 @@ export default function Dashboard() {
         )}
       </main>
 
-      {/* Floating Add Patient button */}
+      {/* Floating labeled Add Patient button */}
       <button
         onClick={() => { setShowForm(!showForm); setFormError('') }}
-        className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-2xl font-bold shadow-lg flex items-center justify-center transition"
-        aria-label={showForm ? 'Close form' : 'Add patient'}
+        className="fixed bottom-6 right-6 z-50 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-3 rounded-full shadow-lg flex items-center gap-2 transition"
       >
-        {showForm ? '×' : '+'}
+        {showForm ? (
+          <>
+            <span className="text-xl leading-none">×</span>
+            <span>Close</span>
+          </>
+        ) : (
+          <>
+            <span className="text-xl leading-none">+</span>
+            <span>Add Patient</span>
+          </>
+        )}
       </button>
     </div>
   )
