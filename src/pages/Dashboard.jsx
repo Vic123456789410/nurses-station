@@ -35,10 +35,8 @@ export default function Dashboard() {
     e.preventDefault()
     setFormError('')
 
-    // Trim bed number and normalize case (so "a-12" and "A-12" don't duplicate)
     const bedNumber = formData.bed_number.trim().toUpperCase()
 
-    // Check if the bed is already taken
     const { data: existing } = await supabase
       .from('patients')
       .select('id, name')
@@ -62,7 +60,6 @@ export default function Dashboard() {
     }])
 
     if (error) {
-      // Handles the case where the DB-level unique constraint fires
       if (error.code === '23505') {
         setFormError(`Bed ${bedNumber} is already taken. Please choose a different bed.`)
       } else {
@@ -95,10 +92,10 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-slate-100">
-      {/* Header */}
-      <header className="bg-white shadow-sm">
+      {/* Sticky header */}
+      <header className="sticky top-0 z-40 bg-white shadow-sm">
         <div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
-          <h1 className="text-xl font-bold text-slate-800"> Immobility Monitoring</h1>
+          <h1 className="text-xl font-bold text-slate-800">🏥 Immobility Monitoring</h1>
           <button
             onClick={handleLogout}
             className="text-sm bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded"
@@ -108,16 +105,10 @@ export default function Dashboard() {
         </div>
       </header>
 
-      {/* Main content */}
-      <main className="max-w-6xl mx-auto px-4 py-6">
+      {/* Main content — extra bottom padding so FAB doesn't cover cards */}
+      <main className="max-w-6xl mx-auto px-4 py-6 pb-24">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-2xl font-bold text-slate-800">Patients</h2>
-          <button
-            onClick={() => { setShowForm(!showForm); setFormError('') }}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-medium"
-          >
-            {showForm ? 'Cancel' : '+ Add Patient'}
-          </button>
         </div>
 
         {/* Add form */}
@@ -163,19 +154,27 @@ export default function Dashboard() {
               rows={2}
             />
 
-            {/* Error message if bed is taken */}
             {formError && (
               <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded">
                 ⚠️ {formError}
               </div>
             )}
 
-            <button
-              type="submit"
-              className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded font-medium"
-            >
-              Save Patient
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded font-medium"
+              >
+                Save Patient
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowForm(false); setFormError('') }}
+                className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded font-medium"
+              >
+                Cancel
+              </button>
+            </div>
           </form>
         )}
 
@@ -184,7 +183,7 @@ export default function Dashboard() {
           <p className="text-slate-500">Loading patients...</p>
         ) : patients.length === 0 ? (
           <div className="bg-white p-8 rounded-lg shadow text-center text-slate-500">
-            No patients yet. Click "+ Add Patient" to get started.
+            No patients yet. Tap the <span className="font-semibold">+</span> button to add one.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -219,6 +218,15 @@ export default function Dashboard() {
           </div>
         )}
       </main>
+
+      {/* Floating Add Patient button */}
+      <button
+        onClick={() => { setShowForm(!showForm); setFormError('') }}
+        className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-2xl font-bold shadow-lg flex items-center justify-center transition"
+        aria-label={showForm ? 'Close form' : 'Add patient'}
+      >
+        {showForm ? '×' : '+'}
+      </button>
     </div>
   )
 }
