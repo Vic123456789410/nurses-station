@@ -176,7 +176,7 @@ export default function PatientDetail() {
             <input
               value={newTask}
               onChange={(e) => setNewTask(e.target.value)}
-              placeholder="e.g. Give meds at 14:00"
+              placeholder="e.g. reposition patient at 14:00"
               className="flex-1 border border-slate-300 rounded px-3 py-2 text-sm"
             />
             <button className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-medium">
