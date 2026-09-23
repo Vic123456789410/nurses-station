@@ -95,7 +95,7 @@ export default function Dashboard() {
       {/* Sticky header */}
       <header className="sticky top-0 z-40 bg-white shadow-sm">
         <div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
-          <h1 className="text-xl font-bold text-slate-800">🏥 Immobility Monitoring</h1>
+          <h1 className="text-xl font-bold text-slate-800 flex item-center gap-2"><img src="/favicon.png" alt="" className="w-6 h-6" />Immobility Monitoring</h1>
           <button
             onClick={handleLogout}
             className="text-sm bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded"
