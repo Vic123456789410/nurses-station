@@ -98,7 +98,7 @@ export default function Dashboard() {
       {/* Header */}
       <header className="bg-white shadow-sm">
         <div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
-          <h1 className="text-xl font-bold text-slate-800">🏥 Nurses Station</h1>
+          <h1 className="text-xl font-bold text-slate-800"> Immobility Monitoring</h1>
           <button
             onClick={handleLogout}
             className="text-sm bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded"

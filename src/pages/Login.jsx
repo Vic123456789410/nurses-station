@@ -30,7 +30,7 @@ export default function Login() {
     <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
       <div className="bg-white p-8 rounded-lg shadow-lg w-full max-w-md">
         <h1 className="text-3xl font-bold text-slate-800 text-center">
-          Nurses Station
+          Immobility Monitoring
         </h1>
         <p className="text-slate-500 text-center mt-2">
           {isSignUp ? 'Create a new account' : 'Sign in to continue'}
