@@ -10,8 +10,6 @@ export default function PatientDetail() {
   const [notes, setNotes] = useState([])
   const [newTask, setNewTask] = useState('')
   const [newNote, setNewNote] = useState('')
-  const [alertMessage, setAlertMessage] = useState('')
-  const [alertSeverity, setAlertSeverity] = useState('urgent')
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -78,22 +76,6 @@ export default function PatientDetail() {
     fetchAll()
   }
 
-  async function sendAlert(e) {
-    e.preventDefault()
-    if (!alertMessage.trim()) return
-    const { data: { user } } = await supabase.auth.getUser()
-
-    await supabase.from('alerts').insert([{
-      patient_id: id,
-      message: `${patient.name} (Bed ${patient.bed_number}): ${alertMessage}`,
-      severity: alertSeverity,
-      created_by: user.id
-    }])
-
-    setAlertMessage('')
-    alert('Alert sent to all nurses on duty.')
-  }
-
   if (loading) {
     return <div className="min-h-screen flex items-center justify-center text-slate-500">Loading...</div>
   }
@@ -115,7 +97,7 @@ export default function PatientDetail() {
 
   return (
     <div className="min-h-screen bg-slate-100">
-      <header className="bg-white shadow-sm">
+      <header className="bg-white shadow-sm sticky top-0 z-30">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center gap-4">
           <button
             onClick={() => navigate('/dashboard')}
@@ -130,7 +112,7 @@ export default function PatientDetail() {
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+      <main className="max-w-4xl mx-auto px-4 py-6 space-y-6 pb-24">
         {/* Patient info card */}
         <div className="bg-white p-6 rounded-lg shadow">
           <h2 className="font-semibold text-slate-800 mb-3">Patient Info</h2>
@@ -141,34 +123,6 @@ export default function PatientDetail() {
           </div>
         </div>
 
-        {/* Alert sender */}
-        <div className="bg-white p-6 rounded-lg shadow border-l-4 border-red-500">
-          <h2 className="font-semibold text-slate-800 mb-3">🚨 Send Alert</h2>
-          <form onSubmit={sendAlert} className="space-y-3">
-            <textarea
-              value={alertMessage}
-              onChange={(e) => setAlertMessage(e.target.value)}
-              placeholder="e.g. Patient needs assistance urgently"
-              rows={2}
-              className="w-full border border-slate-300 rounded px-3 py-2 text-sm"
-            />
-            <div className="flex gap-2 items-center">
-              <select
-                value={alertSeverity}
-                onChange={(e) => setAlertSeverity(e.target.value)}
-                className="border border-slate-300 rounded px-3 py-2 text-sm"
-              >
-                <option value="info">Info</option>
-                <option value="urgent">Urgent</option>
-                <option value="emergency">Emergency</option>
-              </select>
-              <button className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded text-sm font-medium">
-                Send Alert
-              </button>
-            </div>
-          </form>
-        </div>
-
         {/* Tasks */}
         <div className="bg-white p-6 rounded-lg shadow">
           <h2 className="font-semibold text-slate-800 mb-3">Tasks</h2>
@@ -176,7 +130,7 @@ export default function PatientDetail() {
             <input
               value={newTask}
               onChange={(e) => setNewTask(e.target.value)}
-              placeholder="e.g. reposition patient at 14:00"
+              placeholder="e.g. Reposition patient at 14:00"
               className="flex-1 border border-slate-300 rounded px-3 py-2 text-sm"
             />
             <button className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-medium">

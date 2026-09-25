@@ -1,14 +1,32 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient'
 
 export default function AlertBanner() {
   const [alerts, setAlerts] = useState([])
+  const audioRef = useRef(null)
+
+  // Unlock audio on first user interaction
+  useEffect(() => {
+    const unlock = () => {
+      if (!audioRef.current) {
+        audioRef.current = new Audio('/alert.wav')
+        audioRef.current.volume = 0.6
+        audioRef.current.load()
+      }
+      document.removeEventListener('click', unlock)
+      document.removeEventListener('keydown', unlock)
+    }
+    document.addEventListener('click', unlock)
+    document.addEventListener('keydown', unlock)
+    return () => {
+      document.removeEventListener('click', unlock)
+      document.removeEventListener('keydown', unlock)
+    }
+  }, [])
 
   useEffect(() => {
-    // Load existing unacknowledged alerts
     loadAlerts()
 
-    // Subscribe to real-time inserts
     const channel = supabase
       .channel('alerts-realtime')
       .on(
@@ -17,6 +35,14 @@ export default function AlertBanner() {
         (payload) => {
           if (payload.eventType === 'INSERT') {
             setAlerts((prev) => [payload.new, ...prev])
+
+            if (audioRef.current) {
+              audioRef.current.currentTime = 0
+              audioRef.current.volume = 0.6
+              audioRef.current.play().catch((err) => {
+                console.log('Audio blocked:', err.message)
+              })
+            }
           } else if (payload.eventType === 'UPDATE') {
             setAlerts((prev) =>
               prev.map((a) => (a.id === payload.new.id ? payload.new : a))
@@ -65,10 +91,10 @@ export default function AlertBanner() {
         >
           <div>
             <p className="font-semibold text-sm">
-              {a.severity === 'emergency' && '🚨 '}
-              {a.severity === 'urgent' && '⚠️ '}
-              {a.severity === 'info' && 'ℹ️ '}
-              {a.message}
+             {a.severity === 'emergency' && '🚨 '}
+             {a.severity === 'urgent' && '⚠️ '}
+             {a.severity === 'info' && 'ℹ️ '}
+             {a.message}
             </p>
             <p className="text-xs opacity-75 mt-0.5">
               {new Date(a.created_at).toLocaleTimeString()}

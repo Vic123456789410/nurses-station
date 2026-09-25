@@ -7,7 +7,9 @@ export default function Dashboard() {
   const [patients, setPatients] = useState([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
+  const [editingId, setEditingId] = useState(null)
   const [formError, setFormError] = useState('')
+  const [searchTerm, setSearchTerm] = useState('')
   const [formData, setFormData] = useState({
     name: '',
     bed_number: '',
@@ -31,33 +33,69 @@ export default function Dashboard() {
     setLoading(false)
   }
 
-  async function handleAddPatient(e) {
+  function resetForm() {
+    setFormData({ name: '', bed_number: '', age: '', condition: '', status: 'stable' })
+    setEditingId(null)
+    setFormError('')
+  }
+
+  function startEdit(patient) {
+    setFormData({
+      name: patient.name,
+      bed_number: patient.bed_number,
+      age: patient.age?.toString() || '',
+      condition: patient.condition || '',
+      status: patient.status
+    })
+    setEditingId(patient.id)
+    setShowForm(true)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  async function handleSubmit(e) {
     e.preventDefault()
     setFormError('')
 
     const bedNumber = formData.bed_number.trim().toUpperCase()
 
+    // Check if bed is taken by ANOTHER patient (not this one if editing)
     const { data: existing } = await supabase
       .from('patients')
       .select('id, name')
       .ilike('bed_number', bedNumber)
       .maybeSingle()
 
-    if (existing) {
+    if (existing && existing.id !== editingId) {
       setFormError(`Bed ${bedNumber} is already assigned to ${existing.name}. Please choose a different bed.`)
       return
     }
 
     const { data: { user } } = await supabase.auth.getUser()
 
-    const { error } = await supabase.from('patients').insert([{
+    const patientData = {
       name: formData.name.trim(),
       bed_number: bedNumber,
       age: formData.age ? parseInt(formData.age) : null,
       condition: formData.condition.trim(),
-      status: formData.status,
-      created_by: user.id
-    }])
+      status: formData.status
+    }
+
+    let error
+
+    if (editingId) {
+      // Update existing patient
+      const result = await supabase
+        .from('patients')
+        .update(patientData)
+        .eq('id', editingId)
+      error = result.error
+    } else {
+      // Insert new patient
+      const result = await supabase
+        .from('patients')
+        .insert([{ ...patientData, created_by: user.id }])
+      error = result.error
+    }
 
     if (error) {
       if (error.code === '23505') {
@@ -66,15 +104,14 @@ export default function Dashboard() {
         setFormError('Error: ' + error.message)
       }
     } else {
-      setFormData({ name: '', bed_number: '', age: '', condition: '', status: 'stable' })
+      resetForm()
       setShowForm(false)
-      setFormError('')
       fetchPatients()
     }
   }
 
   async function handleDelete(id) {
-    if (!confirm('Delete this patient?')) return
+    if (!confirm('Delete this patient? This will also remove all their tasks and notes.')) return
     await supabase.from('patients').delete().eq('id', id)
     fetchPatients()
   }
@@ -90,30 +127,62 @@ export default function Dashboard() {
     recovering: 'bg-yellow-100 text-yellow-800'
   }
 
+  const filteredPatients = patients.filter((p) => {
+    if (!searchTerm.trim()) return true
+    const term = searchTerm.toLowerCase()
+    return (
+      p.name.toLowerCase().includes(term) ||
+      p.bed_number.toLowerCase().includes(term) ||
+      (p.condition || '').toLowerCase().includes(term)
+    )
+  })
+
   return (
     <div className="min-h-screen bg-slate-100">
-      {/* Sticky header */}
       <header className="sticky top-0 z-40 bg-white shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
-          <h1 className="text-xl font-bold text-slate-800 flex item-center gap-2"><img src="/favicon.png" alt="" className="w-6 h-6" />Immobility Monitoring</h1>
+       <div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+        <h1 className="text-xl font-bold text-slate-800">🏥 Immobility Monitoring</h1>
+       <div className="flex gap-2">
+      <button
+        onClick={() => navigate('/devices')}
+        className="text-sm bg-blue-500 hover:bg-blue-600 text-white px-3 py-1.5 rounded"
+      >
+        📡 Devices
+         </button>
           <button
-            onClick={handleLogout}
-            className="text-sm bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded"
-          >
-            Logout
+        onClick={handleLogout}
+        className="text-sm bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded"
+      >
+        Logout
           </button>
+        </div>
         </div>
       </header>
 
-      {/* Main content — extra bottom padding so floating button doesn't cover cards */}
       <main className="max-w-6xl mx-auto px-4 py-6 pb-28">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-2xl font-bold text-slate-800">Patients</h2>
         </div>
 
-        {/* Add form */}
+        {/* Search bar */}
+        {patients.length > 0 && (
+          <div className="mb-4">
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="🔍 Search by name, bed, or condition..."
+              className="w-full bg-white border border-slate-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+        )}
+
+        {/* Add/Edit form */}
         {showForm && (
-          <form onSubmit={handleAddPatient} className="bg-white p-4 rounded-lg shadow mb-6 space-y-3">
+          <form onSubmit={handleSubmit} className="bg-white p-4 rounded-lg shadow mb-6 space-y-3">
+            <h3 className="font-semibold text-slate-800">
+              {editingId ? 'Edit Patient' : 'Add New Patient'}
+            </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
                 placeholder="Patient name"
@@ -165,11 +234,11 @@ export default function Dashboard() {
                 type="submit"
                 className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded font-medium"
               >
-                Save Patient
+                {editingId ? 'Update Patient' : 'Save Patient'}
               </button>
               <button
                 type="button"
-                onClick={() => { setShowForm(false); setFormError('') }}
+                onClick={() => { setShowForm(false); resetForm() }}
                 className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded font-medium"
               >
                 Cancel
@@ -185,9 +254,13 @@ export default function Dashboard() {
           <div className="bg-white p-8 rounded-lg shadow text-center text-slate-500">
             No patients yet. Tap <span className="font-semibold">Add Patient</span> to get started.
           </div>
+        ) : filteredPatients.length === 0 ? (
+          <div className="bg-white p-8 rounded-lg shadow text-center text-slate-500">
+            No patients match "{searchTerm}".
+          </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {patients.map((p) => (
+            {filteredPatients.map((p) => (
               <div
                 key={p.id}
                 onClick={() => navigate(`/patient/${p.id}`)}
@@ -205,10 +278,16 @@ export default function Dashboard() {
                 {p.condition && (
                   <p className="mt-3 text-sm text-slate-600">{p.condition}</p>
                 )}
-                <div className="mt-4 flex justify-end">
+                <div className="mt-4 flex justify-end gap-3">
+                  <button
+                    onClick={(e) => { e.stopPropagation(); startEdit(p) }}
+                    className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                  >
+                    Edit
+                  </button>
                   <button
                     onClick={(e) => { e.stopPropagation(); handleDelete(p.id) }}
-                    className="text-red-500 hover:text-red-700 text-sm"
+                    className="text-red-500 hover:text-red-700 text-sm font-medium"
                   >
                     Delete
                   </button>
@@ -219,12 +298,19 @@ export default function Dashboard() {
         )}
       </main>
 
-      {/* Floating labeled Add Patient button */}
       <button
-        onClick={() => { setShowForm(!showForm); setFormError('') }}
+        onClick={() => {
+          if (showForm && !editingId) {
+            setShowForm(false)
+            resetForm()
+          } else {
+            resetForm()
+            setShowForm(true)
+          }
+        }}
         className="fixed bottom-6 right-6 z-50 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-3 rounded-full shadow-lg flex items-center gap-2 transition"
       >
-        {showForm ? (
+        {showForm && !editingId ? (
           <>
             <span className="text-xl leading-none">×</span>
             <span>Close</span>
