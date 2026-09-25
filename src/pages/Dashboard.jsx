@@ -141,7 +141,7 @@ export default function Dashboard() {
     <div className="min-h-screen bg-slate-100">
       <header className="sticky top-0 z-40 bg-white shadow-sm">
        <div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
-        <h1 className="text-xl font-bold text-slate-800">🏥 Immobility Monitoring</h1>
+        <h1 className="text-xl font-bold text-slate-800"> Immobility Monitoring</h1>
        <div className="flex gap-2">
       <button
         onClick={() => navigate('/devices')}
@@ -171,7 +171,7 @@ export default function Dashboard() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="🔍 Search by name, bed, or condition..."
+              placeholder=" Search by name, bed, or condition..."
               className="w-full bg-white border border-slate-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>

@@ -38,15 +38,16 @@ export default function AlertBanner() {
 
             if (audioRef.current) {
               audioRef.current.currentTime = 0
-              audioRef.current.volume = 0.6
-              audioRef.current.play().catch((err) => {
-                console.log('Audio blocked:', err.message)
-              })
+              audioRef.current.play().catch(() => {})
             }
           } else if (payload.eventType === 'UPDATE') {
-            setAlerts((prev) =>
-              prev.map((a) => (a.id === payload.new.id ? payload.new : a))
-            )
+            if (payload.new.acknowledged) {
+              setAlerts((prev) => prev.filter((a) => a.id !== payload.new.id))
+            } else {
+              setAlerts((prev) =>
+                prev.map((a) => (a.id === payload.new.id ? payload.new : a))
+              )
+            }
           } else if (payload.eventType === 'DELETE') {
             setAlerts((prev) => prev.filter((a) => a.id !== payload.old.id))
           }
@@ -70,8 +71,25 @@ export default function AlertBanner() {
   }
 
   async function acknowledge(id) {
-    await supabase.from('alerts').update({ acknowledged: true }).eq('id', id)
+    await supabase
+      .from('alerts')
+      .update({
+        acknowledged: true,
+        acknowledged_at: new Date().toISOString(),
+        acknowledged_location: 'station'
+      })
+      .eq('id', id)
+
     setAlerts((prev) => prev.filter((a) => a.id !== id))
+  }
+
+  function timeSince(dateString) {
+    const seconds = Math.floor((Date.now() - new Date(dateString)) / 1000)
+    if (seconds < 60) return `${seconds}s ago`
+    const minutes = Math.floor(seconds / 60)
+    if (minutes < 60) return `${minutes}m ago`
+    const hours = Math.floor(minutes / 60)
+    return `${hours}h ago`
   }
 
   if (alerts.length === 0) return null
@@ -89,20 +107,20 @@ export default function AlertBanner() {
           key={a.id}
           className={`border-l-4 rounded shadow-lg p-3 flex justify-between items-center ${severityStyles[a.severity] || severityStyles.info}`}
         >
-          <div>
+          <div className="flex-1">
             <p className="font-semibold text-sm">
-             {a.severity === 'emergency' && '🚨 '}
-             {a.severity === 'urgent' && '⚠️ '}
-             {a.severity === 'info' && 'ℹ️ '}
-             {a.message}
+              {a.severity === 'emergency' && '🚨 '}
+              {a.severity === 'urgent' && '⚠️ '}
+              {a.severity === 'info' && 'ℹ️ '}
+              {a.message}
             </p>
             <p className="text-xs opacity-75 mt-0.5">
-              {new Date(a.created_at).toLocaleTimeString()}
+              {new Date(a.created_at).toLocaleTimeString()} · {timeSince(a.created_at)}
             </p>
           </div>
           <button
             onClick={() => acknowledge(a.id)}
-            className="text-xs font-medium underline hover:no-underline ml-4"
+            className="text-xs font-medium underline hover:no-underline ml-4 whitespace-nowrap"
           >
             Acknowledge
           </button>
