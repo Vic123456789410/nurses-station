@@ -8,8 +8,10 @@ export default function PatientDetail() {
   const [patient, setPatient] = useState(null)
   const [tasks, setTasks] = useState([])
   const [notes, setNotes] = useState([])
+  const [repos, setRepos] = useState([])
   const [newTask, setNewTask] = useState('')
   const [newNote, setNewNote] = useState('')
+  const [repositionNote, setRepositionNote] = useState('')
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -39,6 +41,14 @@ export default function PatientDetail() {
       .eq('patient_id', id)
       .order('created_at', { ascending: false })
     setNotes(noteData || [])
+
+    const { data: repoData } = await supabase
+      .from('repositioning_events')
+      .select('*')
+      .eq('patient_id', id)
+      .order('created_at', { ascending: false })
+      .limit(20)
+    setRepos(repoData || [])
 
     setLoading(false)
   }
@@ -76,6 +86,21 @@ export default function PatientDetail() {
     fetchAll()
   }
 
+  async function logMajorRepositioning(e) {
+    e.preventDefault()
+    const { data: { user } } = await supabase.auth.getUser()
+
+    await supabase.from('repositioning_events').insert([{
+      patient_id: id,
+      event_type: 'major',
+      source: 'nurse',
+      notes: repositionNote.trim() || 'Manual repositioning by nurse',
+      created_by: user.id
+    }])
+    setRepositionNote('')
+    fetchAll()
+  }
+
   if (loading) {
     return <div className="min-h-screen flex items-center justify-center text-slate-500">Loading...</div>
   }
@@ -95,6 +120,12 @@ export default function PatientDetail() {
     recovering: 'bg-yellow-100 text-yellow-800'
   }
 
+  // Repositioning stats — last 24 hours
+  const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
+  const recentRepos = repos.filter((r) => new Date(r.created_at) > oneDayAgo)
+  const majorCount = recentRepos.filter((r) => r.event_type === 'major').length
+  const minorCount = recentRepos.filter((r) => r.event_type === 'minor').length
+
   return (
     <div className="min-h-screen bg-slate-100">
       <header className="bg-white shadow-sm sticky top-0 z-30">
@@ -113,7 +144,7 @@ export default function PatientDetail() {
       </header>
 
       <main className="max-w-4xl mx-auto px-4 py-6 space-y-6 pb-24">
-        {/* Patient info card */}
+        {/* Patient info */}
         <div className="bg-white p-6 rounded-lg shadow">
           <h2 className="font-semibold text-slate-800 mb-3">Patient Info</h2>
           <div className="grid grid-cols-2 gap-3 text-sm">
@@ -121,6 +152,63 @@ export default function PatientDetail() {
             <div><span className="text-slate-500">Age:</span> <span className="font-medium">{patient.age || '—'}</span></div>
             <div className="col-span-2"><span className="text-slate-500">Condition:</span> <span className="font-medium">{patient.condition || '—'}</span></div>
           </div>
+        </div>
+
+        {/* Repositioning summary */}
+        <div className="bg-white p-6 rounded-lg shadow">
+          <div className="flex justify-between items-start mb-3">
+            <h2 className="font-semibold text-slate-800">🔄 Repositioning — Last 24h</h2>
+          </div>
+          <div className="grid grid-cols-2 gap-4 mb-4">
+            <div className="bg-blue-50 rounded-lg p-3 text-center">
+              <p className="text-3xl font-bold text-blue-700">{majorCount}</p>
+              <p className="text-xs text-slate-600 mt-1">Major repositionings</p>
+            </div>
+            <div className="bg-emerald-50 rounded-lg p-3 text-center">
+              <p className="text-3xl font-bold text-emerald-700">{minorCount}</p>
+              <p className="text-xs text-slate-600 mt-1">Minor movements</p>
+            </div>
+          </div>
+
+          <form onSubmit={logMajorRepositioning} className="flex gap-2 mb-4">
+            <input
+              value={repositionNote}
+              onChange={(e) => setRepositionNote(e.target.value)}
+              placeholder="Optional note (e.g. turned to left side)"
+              className="flex-1 border border-slate-300 rounded px-3 py-2 text-sm"
+            />
+            <button className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-medium whitespace-nowrap">
+              Log Major Reposition
+            </button>
+          </form>
+
+          {repos.length === 0 ? (
+            <p className="text-slate-400 text-sm">No repositioning events yet.</p>
+          ) : (
+            <ul className="space-y-2 max-h-60 overflow-y-auto">
+              {repos.map((r) => (
+                <li key={r.id} className="flex items-start gap-3 text-sm border-l-4 pl-3 py-1
+                  ${r.event_type === 'major' ? 'border-blue-400' : 'border-emerald-400'}">
+                  <span className="text-lg leading-none">
+                    {r.event_type === 'major' ? '🛏️' : '💤'}
+                  </span>
+                  <div className="flex-1">
+                    <p className="text-slate-700">
+                      <span className="font-medium capitalize">{r.event_type}</span>
+                      {' '}
+                      <span className="text-xs text-slate-500">
+                        ({r.source === 'device' ? 'device detected' : 'logged by nurse'})
+                      </span>
+                    </p>
+                    {r.notes && <p className="text-xs text-slate-500">{r.notes}</p>}
+                  </div>
+                  <span className="text-xs text-slate-400 whitespace-nowrap">
+                    {new Date(r.created_at).toLocaleString()}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {/* Tasks */}
