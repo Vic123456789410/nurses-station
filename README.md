@@ -1,16 +1,62 @@
-# React + Vite
+# Immobility Monitoring & PU Risk Alert System
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A web-based nurses station application for monitoring patient immobility and alerting staff to pressure ulcer (PU) risk. Built as a final year project.
 
-Currently, two official plugins are available:
+## Live Demo
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+[View Live App](https://vercel.com/immobility-monitoring-pu-risk-alert/nurses-station/8Zic63mtZGb62B6Q8ZpuQVALT5XW)
 
-## React Compiler
+## Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- User authentication for nursing staff
+- Patient management with unique bed assignments
+- Task tracking per patient (repositioning schedules)
+- Shift notes for continuity of care
+- Real-time alerts across devices using WebSockets
+- Mobile responsive design
 
-## Expanding the Oxlint configuration
+## Tech Stack
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+| Layer | Technology |
+|-------|-----------|
+| Frontend | React + Vite |
+| Styling | Tailwind CSS |
+| Routing | React Router |
+| Backend & DB | Supabase (PostgreSQL) |
+| Auth | Supabase Auth |
+| Realtime | Supabase Realtime |
+| Hosting | Vercel |
+
+## Database Schema
+
+- `patients` — name, bed number (unique), age, condition, status
+- `tasks` — per-patient tasks with completion tracking
+- `notes` — timestamped shift notes
+- `alerts` — real-time broadcasts with severity levels
+
+## Running Locally
+
+git clone https://github.com/Vic123456789410/nurses-station
+
+npm install
+
+Create a .env file at the project root:
+
+VITE_SUPABASE_URL=https://vhyacxwyfdwifokehgkg.supabase.co
+VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZoeWFjeHd5ZmR3aWZva2VoZ2tnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk2NDQ4NjEsImV4cCI6MjEwNTIyMDg2MX0.F9vEf3HrDJxQxyivygKzJ9dAyoHNXOIA6XnkSwwjEF0
+
+Then run:
+
+npm run dev
+
+Open http://localhost:5173
+
+## Author
+
+Victory Kamuona & Chisomo Pumani
+Malawi University of Business and Applied Sciences (MUBAS)
+2026
+
+## License
+
+For academic use only.
