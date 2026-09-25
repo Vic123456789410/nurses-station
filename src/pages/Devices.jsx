@@ -40,48 +40,78 @@ export default function Devices() {
     setLoading(false)
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault()
-    setFormError('')
+ async function handleSubmit(e) {
+  e.preventDefault()
+  setFormError('')
 
-    const deviceId = formData.device_id.trim()
-    if (!deviceId) {
-      setFormError('Device ID is required')
-      return
-    }
-
-    const selectedPatient = patients.find((p) => p.id === parseInt(formData.patient_id))
-    const bedNumber = selectedPatient?.bed_number || null
-
-    const { error } = await supabase.from('devices').insert([{
-      device_id: deviceId,
-      label: formData.label.trim() || null,
-      patient_id: formData.patient_id ? parseInt(formData.patient_id) : null,
-      bed_number: bedNumber,
-      immobility_threshold_minutes: parseInt(formData.immobility_threshold_minutes),
-      urgent_threshold_minutes: parseInt(formData.urgent_threshold_minutes),
-      emergency_threshold_minutes: parseInt(formData.emergency_threshold_minutes)
-    }])
-
-    if (error) {
-      if (error.code === '23505') {
-        setFormError(`Device ID "${deviceId}" already exists.`)
-      } else {
-        setFormError('Error: ' + error.message)
-      }
-    } else {
-      setFormData({
-        device_id: '',
-        label: '',
-        patient_id: '',
-        immobility_threshold_minutes: 120,
-        urgent_threshold_minutes: 180,
-        emergency_threshold_minutes: 240
-      })
-      setShowForm(false)
-      fetchAll()
-    }
+  const deviceId = formData.device_id.trim()
+  if (!deviceId) {
+    setFormError('Device ID is required')
+    return
   }
+
+  const first = parseInt(formData.immobility_threshold_minutes)
+  const urgent = parseInt(formData.urgent_threshold_minutes)
+  const emergency = parseInt(formData.emergency_threshold_minutes)
+
+  // Validation: all must be positive numbers
+  if (isNaN(first) || isNaN(urgent) || isNaN(emergency)) {
+    setFormError('All thresholds must be valid numbers.')
+    return
+  }
+  if (first <= 0 || urgent <= 0 || emergency <= 0) {
+    setFormError('Thresholds must be greater than 0 minutes.')
+    return
+  }
+
+  // First alert must be ≤ 240 minutes (4 hours)
+  if (first > 240) {
+    setFormError('First alert threshold cannot exceed 240 minutes (4 hours).')
+    return
+  }
+
+  // Ordering: first < urgent < emergency
+  if (urgent <= first) {
+    setFormError('Urgent threshold must be greater than the first alert threshold.')
+    return
+  }
+  if (emergency <= urgent) {
+    setFormError('Emergency threshold must be greater than the urgent threshold.')
+    return
+  }
+
+  const selectedPatient = patients.find((p) => p.id === parseInt(formData.patient_id))
+  const bedNumber = selectedPatient?.bed_number || null
+
+  const { error } = await supabase.from('devices').insert([{
+    device_id: deviceId,
+    label: formData.label.trim() || null,
+    patient_id: formData.patient_id ? parseInt(formData.patient_id) : null,
+    bed_number: bedNumber,
+    immobility_threshold_minutes: first,
+    urgent_threshold_minutes: urgent,
+    emergency_threshold_minutes: emergency
+  }])
+
+  if (error) {
+    if (error.code === '23505') {
+      setFormError(`Device ID "${deviceId}" already exists.`)
+    } else {
+      setFormError('Error: ' + error.message)
+    }
+  } else {
+    setFormData({
+      device_id: '',
+      label: '',
+      patient_id: '',
+      immobility_threshold_minutes: 120,
+      urgent_threshold_minutes: 180,
+      emergency_threshold_minutes: 240
+    })
+    setShowForm(false)
+    fetchAll()
+  }
+}
 
   async function handleDelete(id) {
     if (!confirm('Delete this device?')) return
