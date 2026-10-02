@@ -17,6 +17,8 @@ export default function PatientDetail() {
     bedsideAcks: 0,
     stationAcks: 0
   })
+  const [latestReading, setLatestReading] = useState(null)
+  const [readings24h, setReadings24h] = useState([])
   const [newTask, setNewTask] = useState('')
   const [newNote, setNewNote] = useState('')
   const [repositionNote, setRepositionNote] = useState('')
@@ -85,6 +87,25 @@ export default function PatientDetail() {
       bedsideAcks: acknowledged.filter((a) => a.acknowledged_location === 'bedside').length,
       stationAcks: acknowledged.filter((a) => a.acknowledged_location === 'station').length
     })
+        // Latest reading
+    const { data: readingData } = await supabase
+      .from('readings')
+      .select('*')
+      .eq('patient_id', id)
+      .order('recorded_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    setLatestReading(readingData)
+
+    // 24h readings for summary
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+    const { data: recentReadings } = await supabase
+      .from('readings')
+      .select('*')
+      .eq('patient_id', id)
+      .gte('recorded_at', oneDayAgo)
+      .order('recorded_at', { ascending: false })
+    setReadings24h(recentReadings || [])
 
     setLoading(false)
   }
@@ -264,7 +285,49 @@ export default function PatientDetail() {
             </div>
           </div>
         </div>
+              {/* Latest reading + 24h summary */}
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h2 className="font-semibold text-slate-800 mb-4">📈 Movement Data</h2>
 
+          {latestReading ? (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                <div className="bg-slate-50 rounded-lg p-3 text-center">
+                  <p className="text-lg font-bold text-slate-800">
+                    {latestReading.movement_score?.toFixed(2) ?? '—'}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">Movement score</p>
+                </div>
+                <div className="bg-slate-50 rounded-lg p-3 text-center">
+                  <p className="text-lg font-bold text-slate-800">
+                    {latestReading.voltage_peak?.toFixed(0) ?? '—'} mV
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">Peak voltage</p>
+                </div>
+                <div className="bg-slate-50 rounded-lg p-3 text-center">
+                  <p className="text-lg font-bold text-slate-800">
+                    {readings24h.filter((r) => r.event_type === 'major').length}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">Major (24h)</p>
+                </div>
+                <div className="bg-slate-50 rounded-lg p-3 text-center">
+                  <p className="text-lg font-bold text-slate-800">
+                    {readings24h.filter((r) => r.event_type === 'minor').length}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">Minor (24h)</p>
+                </div>
+              </div>
+              <p className="text-xs text-slate-400 text-center">
+                Last reading: {new Date(latestReading.recorded_at).toLocaleString()}
+              </p>
+            </>
+          ) : (
+            <p className="text-slate-400 text-sm">
+              No readings received yet. Data will appear once the device is active.
+            </p>
+          )}
+        </div>
+        
         {/* Repositioning summary */}
 <div className="bg-white p-6 rounded-lg shadow">
   <div className="flex justify-between items-center mb-3">
