@@ -10,13 +10,15 @@ export default function Dashboard() {
   const [editingId, setEditingId] = useState(null)
   const [formError, setFormError] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
-  const [formData, setFormData] = useState({
-    name: '',
-    bed_number: '',
-    age: '',
-    condition: '',
-    status: 'stable'
-  })
+ const [formData, setFormData] = useState({
+  name: '',
+  bed_number: '',
+  age: '',
+  condition: '',
+  status: 'stable',
+  hospital_id: '',
+  weight_kg: ''
+   })
   const [profile, setProfile] = useState(null)
   const [orgName, setOrgName] = useState('')
   const [wardName, setWardName] = useState('')
@@ -57,24 +59,33 @@ useEffect(() => {
   }
 
   function resetForm() {
-    setFormData({ name: '', bed_number: '', age: '', condition: '', status: 'stable' })
-    setEditingId(null)
-    setFormError('')
-  }
+  setFormData({
+    name: '',
+    bed_number: '',
+    age: '',
+    condition: '',
+    status: 'stable',
+    hospital_id: '',
+    weight_kg: ''
+  })
+  setEditingId(null)
+  setFormError('')
+}
 
   function startEdit(patient) {
-    setFormData({
-      name: patient.name,
-      bed_number: patient.bed_number,
-      age: patient.age?.toString() || '',
-      condition: patient.condition || '',
-      status: patient.status
-    })
-    setEditingId(patient.id)
-    setShowForm(true)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
+  setFormData({
+    name: patient.name || '',
+    bed_number: patient.bed_number,
+    age: patient.age?.toString() || '',
+    condition: patient.condition || '',
+    status: patient.status,
+    hospital_id: patient.hospital_id || '',
+    weight_kg: patient.weight_kg?.toString() || ''
+  })
+  setEditingId(patient.id)
+  setShowForm(true)
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
   async function handleSubmit(e) {
     e.preventDefault()
     setFormError('')
@@ -96,11 +107,14 @@ useEffect(() => {
     const { data: { user } } = await supabase.auth.getUser()
 
     const patientData = {
-      name: formData.name.trim(),
+      name: formData.name.trim() || null,
       bed_number: bedNumber,
       age: formData.age ? parseInt(formData.age) : null,
       condition: formData.condition.trim(),
-      status: formData.status
+      status: formData.status,
+      hospital_id: formData.hospital_id.trim() || null,
+      weight_kg: formData.weight_kg ? parseFloat(formData.weight_kg) : null,
+      pending: !formData.name.trim() // Pending if no name
     }
 
     let error
@@ -214,38 +228,51 @@ useEffect(() => {
             <h3 className="font-semibold text-slate-800">
               {editingId ? 'Edit Patient' : 'Add New Patient'}
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                placeholder="Patient name"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                required
-                className="border border-slate-300 rounded px-3 py-2"
-              />
-              <input
-                placeholder="Bed number (e.g. A-12)"
-                value={formData.bed_number}
-                onChange={(e) => setFormData({ ...formData, bed_number: e.target.value })}
-                required
-                className="border border-slate-300 rounded px-3 py-2"
-              />
-              <input
-                type="number"
-                placeholder="Age"
-                value={formData.age}
-                onChange={(e) => setFormData({ ...formData, age: e.target.value })}
-                className="border border-slate-300 rounded px-3 py-2"
-              />
-              <select
-                value={formData.status}
-                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                className="border border-slate-300 rounded px-3 py-2"
-              >
-                <option value="stable">Stable</option>
-                <option value="recovering">Recovering</option>
-                <option value="critical">Critical</option>
-              </select>
-            </div>
+           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+  <input
+    placeholder="Patient name"
+    value={formData.name}
+    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+    className="border border-slate-300 rounded px-3 py-2"
+  />
+  <input
+    placeholder="Bed number (e.g. A-12)"
+    value={formData.bed_number}
+    onChange={(e) => setFormData({ ...formData, bed_number: e.target.value })}
+    required
+    className="border border-slate-300 rounded px-3 py-2"
+  />
+  <input
+    placeholder="Hospital ID (e.g. HSP-00123)"
+    value={formData.hospital_id}
+    onChange={(e) => setFormData({ ...formData, hospital_id: e.target.value })}
+    className="border border-slate-300 rounded px-3 py-2"
+  />
+  <input
+    type="number"
+    placeholder="Age"
+    value={formData.age}
+    onChange={(e) => setFormData({ ...formData, age: e.target.value })}
+    className="border border-slate-300 rounded px-3 py-2"
+  />
+  <input
+    type="number"
+    step="0.1"
+    placeholder="Weight (kg)"
+    value={formData.weight_kg}
+    onChange={(e) => setFormData({ ...formData, weight_kg: e.target.value })}
+    className="border border-slate-300 rounded px-3 py-2"
+  />
+  <select
+    value={formData.status}
+    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+    className="border border-slate-300 rounded px-3 py-2"
+  >
+    <option value="stable">Stable</option>
+    <option value="recovering">Recovering</option>
+    <option value="critical">Critical</option>
+  </select>
+</div>
             <textarea
               placeholder="Condition / diagnosis notes"
               value={formData.condition}
@@ -291,40 +318,73 @@ useEffect(() => {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredPatients.map((p) => (
-              <div
-                key={p.id}
-                onClick={() => navigate(`/patient/${p.id}`)}
-                className="bg-white rounded-lg shadow p-4 cursor-pointer hover:shadow-md transition"
-              >
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h3 className="font-bold text-lg text-slate-800">{p.name}</h3>
-                    <p className="text-sm text-slate-500">Bed {p.bed_number} · Age {p.age || '—'}</p>
-                  </div>
-                  <span className={`text-xs px-2 py-1 rounded-full font-medium ${statusColors[p.status]}`}>
-                    {p.status}
-                  </span>
-                </div>
-                {p.condition && (
-                  <p className="mt-3 text-sm text-slate-600">{p.condition}</p>
-                )}
-                <div className="mt-4 flex justify-end gap-3">
-                  <button
-                    onClick={(e) => { e.stopPropagation(); startEdit(p) }}
-                    className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); handleDelete(p.id) }}
-                    className="text-red-500 hover:text-red-700 text-sm font-medium"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            ))}
+            {filteredPatients.map((p) => {
+  const isPending = p.pending || !p.name || p.name.trim() === ''
+
+  return (
+    <div
+      key={p.id}
+      onClick={() => navigate(`/patient/${p.id}`)}
+      className={`bg-white rounded-lg shadow p-4 cursor-pointer hover:shadow-md transition ${
+        isPending ? 'border-2 border-amber-300' : ''
+      }`}
+    >
+      <div className="flex justify-between items-start">
+        <div>
+          <h3 className="font-bold text-lg text-slate-800">
+            {isPending ? 'Unnamed patient' : p.name}
+          </h3>
+          <p className="text-sm text-slate-500">
+            Bed {p.bed_number}
+            {p.hospital_id ? ` · ID ${p.hospital_id}` : ''}
+            {p.age ? ` · Age ${p.age}` : ''}
+          </p>
+        </div>
+        <div className="flex flex-col items-end gap-1">
+          <span className={`text-xs px-2 py-1 rounded-full font-medium ${statusColors[p.status]}`}>
+            {p.status}
+          </span>
+          {isPending && (
+            <span className="text-xs px-2 py-1 rounded-full font-medium bg-amber-100 text-amber-800">
+              Pending
+            </span>
+          )}
+        </div>
+      </div>
+
+      {p.condition && (
+        <p className="mt-3 text-sm text-slate-600">{p.condition}</p>
+      )}
+
+      {p.weight_kg && (
+        <p className="mt-2 text-xs text-slate-500">⚖️ {p.weight_kg} kg</p>
+      )}
+
+      <div className="mt-4 flex justify-end gap-3">
+        {isPending && (
+          <button
+            onClick={(e) => { e.stopPropagation(); startEdit(p) }}
+            className="text-amber-600 hover:text-amber-800 text-sm font-medium"
+          >
+            Complete
+          </button>
+        )}
+        <button
+          onClick={(e) => { e.stopPropagation(); startEdit(p) }}
+          className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+        >
+          Edit
+        </button>
+        <button
+          onClick={(e) => { e.stopPropagation(); handleDelete(p.id) }}
+          className="text-red-500 hover:text-red-700 text-sm font-medium"
+        >
+          Delete
+        </button>
+      </div>
+    </div>
+  )
+})}
           </div>
         )}
       </main>
