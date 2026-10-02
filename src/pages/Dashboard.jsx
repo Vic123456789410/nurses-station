@@ -17,10 +17,33 @@ export default function Dashboard() {
     condition: '',
     status: 'stable'
   })
+  const [profile, setProfile] = useState(null)
+  const [orgName, setOrgName] = useState('')
+  const [wardName, setWardName] = useState('')
 
   useEffect(() => {
     fetchPatients()
   }, [])
+
+useEffect(() => {
+  async function loadProfile() {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return
+
+    const { data: profileData } = await supabase
+      .from('user_profiles')
+      .select('*, organizations(name, type), wards(name)')
+      .eq('id', user.id)
+      .maybeSingle()
+
+    if (profileData) {
+      setProfile(profileData)
+      setOrgName(profileData.organizations?.name || '')
+      setWardName(profileData.wards?.name || '')
+    }
+  }
+  loadProfile()
+}, [])
 
   async function fetchPatients() {
     setLoading(true)
@@ -141,7 +164,15 @@ export default function Dashboard() {
     <div className="min-h-screen bg-slate-100">
       <header className="sticky top-0 z-40 bg-white shadow-sm">
        <div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
-        <h1 className="text-xl font-bold text-slate-800"> Immobility Monitoring</h1>
+        <div>
+  <h1 className="text-xl font-bold text-slate-800">🏥 Immobility Monitoring</h1>
+  {(orgName || wardName) && (
+    <p className="text-xs text-slate-500">
+      {orgName}{wardName ? ` · ${wardName}` : ''}
+      {profile?.role === 'personal' && ' · Home care'}
+    </p>
+  )}
+</div>
        <div className="flex gap-2">
       <button
         onClick={() => navigate('/devices')}
