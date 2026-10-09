@@ -1,33 +1,41 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { useNavigate } from 'react-router-dom'
+import { LineChart, Line, ResponsiveContainer, YAxis } from 'recharts'
 
 export default function Dashboard() {
   const navigate = useNavigate()
   const [patients, setPatients] = useState([])
+  const [devices, setDevices] = useState([])
+  const [readingsByPatient, setReadingsByPatient] = useState({})
+  const [reposByPatient, setReposByPatient] = useState({})
   const [loading, setLoading] = useState(true)
-  const [showForm, setShowForm] = useState(false)
-  const [editingId, setEditingId] = useState(null)
-  const [formError, setFormError] = useState('')
-  const [searchTerm, setSearchTerm] = useState('')
- const [formData, setFormData] = useState({
-  name: '',
-  bed_number: '',
-  age: '',
-  condition: '',
-  status: 'stable',
-  hospital_id: '',
-  weight_kg: ''
-   })
   const [profile, setProfile] = useState(null)
   const [orgName, setOrgName] = useState('')
   const [wardName, setWardName] = useState('')
+  const [now, setNow] = useState(Date.now())
 
   useEffect(() => {
-    fetchPatients()
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
   }, [])
 
-useEffect(() => {
+  useEffect(() => {
+    fetchAll()
+    loadProfile()
+
+    const channel = supabase
+      .channel('dashboard-readings')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'readings' }, () => fetchAll())
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'repositioning_events' }, () => fetchAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'alerts' }, () => fetchAll())
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [])
+
   async function loadProfile() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
@@ -44,118 +52,80 @@ useEffect(() => {
       setWardName(profileData.wards?.name || '')
     }
   }
-  loadProfile()
-}, [])
 
-  async function fetchPatients() {
-    setLoading(true)
-    const { data, error } = await supabase
+  async function fetchAll() {
+    const { data: patientsData } = await supabase
       .from('patients')
       .select('*')
       .order('bed_number', { ascending: true })
-    if (error) console.error(error)
-    else setPatients(data)
+    setPatients(patientsData || [])
+
+    const { data: devicesData } = await supabase.from('devices').select('*')
+    setDevices(devicesData || [])
+
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+    const { data: readingsData } = await supabase
+      .from('readings')
+      .select('patient_id, movement_score, recorded_at')
+      .gte('recorded_at', oneDayAgo)
+      .order('recorded_at', { ascending: true })
+
+    const grouped = {}
+    ;(readingsData || []).forEach((r) => {
+      if (!grouped[r.patient_id]) grouped[r.patient_id] = []
+      grouped[r.patient_id].push({
+        score: r.movement_score ?? 0,
+        time: new Date(r.recorded_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      })
+    })
+    setReadingsByPatient(grouped)
+
+    const { data: reposData } = await supabase
+      .from('repositioning_events')
+      .select('patient_id, event_type, created_at')
+      .gte('created_at', oneDayAgo)
+
+    const repoGrouped = {}
+    ;(reposData || []).forEach((r) => {
+      if (!repoGrouped[r.patient_id]) {
+        repoGrouped[r.patient_id] = { major: 0, minor: 0, lastAt: null }
+      }
+      if (r.event_type === 'major') repoGrouped[r.patient_id].major++
+      if (r.event_type === 'minor') repoGrouped[r.patient_id].minor++
+      const t = new Date(r.created_at).getTime()
+      if (!repoGrouped[r.patient_id].lastAt || t > repoGrouped[r.patient_id].lastAt) {
+        repoGrouped[r.patient_id].lastAt = t
+      }
+    })
+    setReposByPatient(repoGrouped)
+
     setLoading(false)
   }
 
-  function resetForm() {
-  setFormData({
-    name: '',
-    bed_number: '',
-    age: '',
-    condition: '',
-    status: 'stable',
-    hospital_id: '',
-    weight_kg: ''
-  })
-  setEditingId(null)
-  setFormError('')
-}
-
-  function startEdit(patient) {
-  setFormData({
-    name: patient.name || '',
-    bed_number: patient.bed_number,
-    age: patient.age?.toString() || '',
-    condition: patient.condition || '',
-    status: patient.status,
-    hospital_id: patient.hospital_id || '',
-    weight_kg: patient.weight_kg?.toString() || ''
-  })
-  setEditingId(patient.id)
-  setShowForm(true)
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-}
-  async function handleSubmit(e) {
-    e.preventDefault()
-    setFormError('')
-
-    const bedNumber = formData.bed_number.trim().toUpperCase()
-
-    // Check if bed is taken by ANOTHER patient (not this one if editing)
-    const { data: existing } = await supabase
-      .from('patients')
-      .select('id, name')
-      .ilike('bed_number', bedNumber)
-      .maybeSingle()
-
-    if (existing && existing.id !== editingId) {
-      setFormError(`Bed ${bedNumber} is already assigned to ${existing.name}. Please choose a different bed.`)
-      return
-    }
-
-    const { data: { user } } = await supabase.auth.getUser()
-
-    const patientData = {
-      name: formData.name.trim() || null,
-      bed_number: bedNumber,
-      age: formData.age ? parseInt(formData.age) : null,
-      condition: formData.condition.trim(),
-      status: formData.status,
-      hospital_id: formData.hospital_id.trim() || null,
-      weight_kg: formData.weight_kg ? parseFloat(formData.weight_kg) : null,
-      pending: !formData.name.trim() // Pending if no name
-    }
-
-    let error
-
-    if (editingId) {
-      // Update existing patient
-      const result = await supabase
-        .from('patients')
-        .update(patientData)
-        .eq('id', editingId)
-      error = result.error
-    } else {
-      // Insert new patient
-      const result = await supabase
-        .from('patients')
-        .insert([{ ...patientData, created_by: user.id }])
-      error = result.error
-    }
-
-    if (error) {
-      if (error.code === '23505') {
-        setFormError(`Bed ${bedNumber} is already taken. Please choose a different bed.`)
-      } else {
-        setFormError('Error: ' + error.message)
-      }
-    } else {
-      resetForm()
-      setShowForm(false)
-      fetchPatients()
-    }
+  function getDeviceForPatient(patientId) {
+    return devices.find((d) => d.patient_id === patientId)
   }
 
-  async function handleDelete(id) {
-    if (!confirm('Delete this patient? This will also remove all their tasks and notes.')) return
-    await supabase.from('patients').delete().eq('id', id)
-    fetchPatients()
-  }
+  function countdownText(patientId) {
+    const device = getDeviceForPatient(patientId)
+    if (!device || !device.monitoring_enabled) return { text: '—', urgent: false }
 
-  async function handleLogout() {
-    await supabase.auth.signOut()
-    navigate('/')
+    const stats = reposByPatient[patientId] || { lastAt: null }
+    const lastMoveTime = stats.lastAt
+
+    if (!lastMoveTime) return { text: 'waiting', urgent: false }
+
+    const thresholdMs = device.immobility_threshold_minutes * 60 * 1000
+    const elapsed = now - lastMoveTime
+    const remaining = thresholdMs - elapsed
+
+    if (remaining <= 0) {
+      return { text: 'ALERT', urgent: true }
+    }
+
+    const mins = Math.floor(remaining / 60000)
+    const secs = Math.floor((remaining % 60000) / 1000)
+    return { text: `${mins}m ${secs}s`, urgent: remaining < 5 * 60 * 1000 }
   }
 
   const statusColors = {
@@ -164,255 +134,217 @@ useEffect(() => {
     recovering: 'bg-yellow-100 text-yellow-800'
   }
 
-  const filteredPatients = patients.filter((p) => {
-    if (!searchTerm.trim()) return true
-    const term = searchTerm.toLowerCase()
-    return (
-      p.name.toLowerCase().includes(term) ||
-      p.bed_number.toLowerCase().includes(term) ||
-      (p.condition || '').toLowerCase().includes(term)
-    )
-  })
+  async function handleLogout() {
+    await supabase.auth.signOut()
+    navigate('/')
+  }
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      <header className="sticky top-0 z-40 bg-white shadow-sm">
-       <div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
-        <div>
-  <h1 className="text-xl font-bold text-slate-800">🏥 Immobility Monitoring</h1>
-  {(orgName || wardName) && (
-    <p className="text-xs text-slate-500">
-      {orgName}{wardName ? ` · ${wardName}` : ''}
-      {profile?.role === 'personal' && ' · Home care'}
-    </p>
-  )}
-</div>
-       <div className="flex gap-2">
-      <button
-        onClick={() => navigate('/devices')}
-        className="text-sm bg-blue-500 hover:bg-blue-600 text-white px-3 py-1.5 rounded"
-      >
-         Devices
-         </button>
+    <div className="min-h-screen bg-slate-100 flex">
+      {/* ============ SIDEBAR ============ */}
+      <aside className="w-56 bg-slate-900 text-white flex flex-col fixed top-0 bottom-0 left-0 z-40">
+        <div className="px-4 py-5 border-b border-slate-800">
+          <h2 className="text-sm font-bold tracking-wide">IMMOBILITY</h2>
+          <p className="text-xs text-slate-400 mt-0.5">Monitoring System</p>
+        </div>
+
+        <nav className="flex-1 py-4 space-y-1">
+          <SidebarLink
+            icon={
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path d="M3 3v18h18" strokeLinecap="round" />
+                <path d="M7 14l4-4 4 4 5-5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            }
+            label="Reports"
+            onClick={() => navigate('/reports')}
+          />
+          <SidebarLink
+            icon={
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <rect x="4" y="4" width="16" height="16" rx="2" />
+                <path d="M9 9h6M9 13h6M9 17h3" strokeLinecap="round" />
+                <circle cx="17" cy="17" r="2" fill="currentColor" stroke="none" />
+              </svg>
+            }
+            label="Devices"
+            onClick={() => navigate('/devices')}
+          />
+          <SidebarLink
+            icon={
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
+              </svg>
+            }
+            label="Manage"
+            onClick={() => navigate('/manage')}
+          />
+        </nav>
+
+        <div className="px-4 py-4 border-t border-slate-800">
           <button
-        onClick={handleLogout}
-        className="text-sm bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded"
-      >
-        Logout
-          </button>
-        </div>
-        </div>
-      </header>
-
-      <main className="max-w-6xl mx-auto px-4 py-6 pb-28">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-2xl font-bold text-slate-800">Patients</h2>
-        </div>
-
-        {/* Search bar */}
-        {patients.length > 0 && (
-          <div className="mb-4">
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder=" Search by name, bed, or condition..."
-              className="w-full bg-white border border-slate-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-        )}
-
-        {/* Add/Edit form */}
-        {showForm && (
-          <form onSubmit={handleSubmit} className="bg-white p-4 rounded-lg shadow mb-6 space-y-3">
-            <h3 className="font-semibold text-slate-800">
-              {editingId ? 'Edit Patient' : 'Add New Patient'}
-            </h3>
-           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-  <input
-    placeholder="Patient name"
-    value={formData.name}
-    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-    className="border border-slate-300 rounded px-3 py-2"
-  />
-  <input
-    placeholder="Bed number (e.g. A-12)"
-    value={formData.bed_number}
-    onChange={(e) => setFormData({ ...formData, bed_number: e.target.value })}
-    required
-    className="border border-slate-300 rounded px-3 py-2"
-  />
-  <input
-    placeholder="Hospital ID (e.g. HSP-00123)"
-    value={formData.hospital_id}
-    onChange={(e) => setFormData({ ...formData, hospital_id: e.target.value })}
-    className="border border-slate-300 rounded px-3 py-2"
-  />
-  <input
-    type="number"
-    placeholder="Age"
-    value={formData.age}
-    onChange={(e) => setFormData({ ...formData, age: e.target.value })}
-    className="border border-slate-300 rounded px-3 py-2"
-  />
-  <input
-    type="number"
-    step="0.1"
-    placeholder="Weight (kg)"
-    value={formData.weight_kg}
-    onChange={(e) => setFormData({ ...formData, weight_kg: e.target.value })}
-    className="border border-slate-300 rounded px-3 py-2"
-  />
-  <select
-    value={formData.status}
-    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-    className="border border-slate-300 rounded px-3 py-2"
-  >
-    <option value="stable">Stable</option>
-    <option value="recovering">Recovering</option>
-    <option value="critical">Critical</option>
-  </select>
-</div>
-            <textarea
-              placeholder="Condition / diagnosis notes"
-              value={formData.condition}
-              onChange={(e) => setFormData({ ...formData, condition: e.target.value })}
-              className="w-full border border-slate-300 rounded px-3 py-2"
-              rows={2}
-            />
-
-            {formError && (
-              <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded">
-                ⚠️ {formError}
-              </div>
-            )}
-
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded font-medium"
-              >
-                {editingId ? 'Update Patient' : 'Save Patient'}
-              </button>
-              <button
-                type="button"
-                onClick={() => { setShowForm(false); resetForm() }}
-                className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded font-medium"
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        )}
-
-        {/* Patient list */}
-        {loading ? (
-          <p className="text-slate-500">Loading patients...</p>
-        ) : patients.length === 0 ? (
-          <div className="bg-white p-8 rounded-lg shadow text-center text-slate-500">
-            No patients yet. Tap <span className="font-semibold">Add Patient</span> to get started.
-          </div>
-        ) : filteredPatients.length === 0 ? (
-          <div className="bg-white p-8 rounded-lg shadow text-center text-slate-500">
-            No patients match "{searchTerm}".
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredPatients.map((p) => {
-  const isPending = p.pending || !p.name || p.name.trim() === ''
-
-  return (
-    <div
-      key={p.id}
-      onClick={() => navigate(`/patient/${p.id}`)}
-      className={`bg-white rounded-lg shadow p-4 cursor-pointer hover:shadow-md transition ${
-        isPending ? 'border-2 border-amber-300' : ''
-      }`}
-    >
-      <div className="flex justify-between items-start">
-        <div>
-          <h3 className="font-bold text-lg text-slate-800">
-            {isPending ? 'Unnamed patient' : p.name}
-          </h3>
-          <p className="text-sm text-slate-500">
-            Bed {p.bed_number}
-            {p.hospital_id ? ` · ID ${p.hospital_id}` : ''}
-            {p.age ? ` · Age ${p.age}` : ''}
-          </p>
-        </div>
-        <div className="flex flex-col items-end gap-1">
-          <span className={`text-xs px-2 py-1 rounded-full font-medium ${statusColors[p.status]}`}>
-            {p.status}
-          </span>
-          {isPending && (
-            <span className="text-xs px-2 py-1 rounded-full font-medium bg-amber-100 text-amber-800">
-              Pending
-            </span>
-          )}
-        </div>
-      </div>
-
-      {p.condition && (
-        <p className="mt-3 text-sm text-slate-600">{p.condition}</p>
-      )}
-
-      {p.weight_kg && (
-        <p className="mt-2 text-xs text-slate-500">⚖️ {p.weight_kg} kg</p>
-      )}
-
-      <div className="mt-4 flex justify-end gap-3">
-        {isPending && (
-          <button
-            onClick={(e) => { e.stopPropagation(); startEdit(p) }}
-            className="text-amber-600 hover:text-amber-800 text-sm font-medium"
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3 text-sm text-red-400 hover:text-red-300 hover:bg-slate-800 px-3 py-2 rounded transition"
           >
-            Complete
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M16 17l5-5-5-5M21 12H9" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span>Logout</span>
           </button>
-        )}
-        <button
-          onClick={(e) => { e.stopPropagation(); startEdit(p) }}
-          className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-        >
-          Edit
-        </button>
-        <button
-          onClick={(e) => { e.stopPropagation(); handleDelete(p.id) }}
-          className="text-red-500 hover:text-red-700 text-sm font-medium"
-        >
-          Delete
-        </button>
+        </div>
+      </aside>
+
+      {/* ============ MAIN CONTENT ============ */}
+      <div className="flex-1 ml-56">
+        <header className="sticky top-0 z-30 bg-white shadow-sm">
+          <div className="px-6 py-4 text-center">
+            <h1 className="text-3xl md:text-4xl font-bold text-slate-800">
+              Immobility Monitoring
+            </h1>
+            {(orgName || wardName) && (
+              <p className="text-sm text-slate-500 mt-1">
+                {orgName}{wardName ? ` · ${wardName}` : ''}
+                {profile?.role === 'personal' && ' · Home care'}
+              </p>
+            )}
+          </div>
+        </header>
+
+        <main className="px-6 py-6">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-2xl font-bold text-slate-800">Live Monitoring</h2>
+            <span className="text-xs text-slate-500">
+              {patients.length} {patients.length === 1 ? 'patient' : 'patients'}
+            </span>
+          </div>
+
+          {loading ? (
+            <p className="text-slate-500">Loading...</p>
+          ) : patients.length === 0 ? (
+            <div className="bg-white p-8 rounded-lg shadow text-center text-slate-500">
+              No patients yet. Go to{' '}
+              <button onClick={() => navigate('/manage')} className="text-blue-600 underline">
+                Manage
+              </button>{' '}
+              to add patients.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {patients.map((p) => {
+                const isPending = p.pending || !p.name || p.name.trim() === ''
+                const device = getDeviceForPatient(p.id)
+                const stats = reposByPatient[p.id] || { major: 0, minor: 0 }
+                const countdown = countdownText(p.id)
+                const chartData = readingsByPatient[p.id] || []
+
+                return (
+                  <div
+                    key={p.id}
+                    onClick={() => navigate(`/patient/${p.id}`)}
+                    className={`bg-white rounded-lg shadow hover:shadow-md transition cursor-pointer p-4 grid grid-cols-1 lg:grid-cols-3 gap-4 items-center ${
+                      isPending ? 'border-2 border-amber-300' : ''
+                    }`}
+                  >
+                    <div className="lg:col-span-2 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <h3 className="font-bold text-lg text-slate-800">
+                            {isPending ? 'Unnamed patient' : p.name}
+                          </h3>
+                          <p className="text-sm text-slate-500">
+                            Bed {p.bed_number}
+                            {p.hospital_id ? ` · ID ${p.hospital_id}` : ''}
+                            {p.age ? ` · Age ${p.age}` : ''}
+                          </p>
+                        </div>
+                        <div className="flex flex-col items-end gap-1">
+                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${statusColors[p.status]}`}>
+                            {p.status}
+                          </span>
+                          {isPending && (
+                            <span className="text-xs px-2 py-1 rounded-full font-medium bg-amber-100 text-amber-800">
+                              Pending
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-3">
+                        <div className="bg-blue-50 rounded-lg p-2 text-center">
+                          <p className="text-lg font-bold text-blue-700">{stats.major}</p>
+                          <p className="text-[10px] text-slate-500 uppercase tracking-wide">Major (24h)</p>
+                        </div>
+                        <div className="bg-emerald-50 rounded-lg p-2 text-center">
+                          <p className="text-lg font-bold text-emerald-700">{stats.minor}</p>
+                          <p className="text-[10px] text-slate-500 uppercase tracking-wide">Minor (24h)</p>
+                        </div>
+                        <div className={`rounded-lg p-2 text-center ${
+                          countdown.urgent ? 'bg-red-100 animate-pulse' : 'bg-slate-100'
+                        }`}>
+                          <p className={`text-lg font-bold ${
+                            countdown.urgent ? 'text-red-700' : 'text-slate-700'
+                          }`}>
+                            {countdown.text}
+                          </p>
+                          <p className="text-[10px] text-slate-500 uppercase tracking-wide">To alert</p>
+                        </div>
+                      </div>
+
+                      {device ? (
+                        <p className="text-xs text-slate-400 flex items-center gap-1">
+                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                            <rect x="4" y="4" width="16" height="16" rx="2" />
+                            <path d="M9 9h6M9 13h6M9 17h3" strokeLinecap="round" />
+                            <circle cx="17" cy="17" r="2" fill="currentColor" stroke="none" />
+                          </svg>
+                          {device.device_id} · threshold {device.immobility_threshold_minutes} min
+                        </p>
+                      ) : (
+                        <p className="text-xs text-amber-500">⚠️ No device assigned</p>
+                      )}
+                    </div>
+
+                    <div className="h-24 lg:h-28">
+                      {chartData.length === 0 ? (
+                        <div className="h-full flex items-center justify-center text-xs text-slate-400 bg-slate-50 rounded">
+                          No movement data
+                        </div>
+                      ) : (
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart data={chartData}>
+                            <YAxis hide domain={[0, 'auto']} />
+                            <Line
+                              type="monotone"
+                              dataKey="score"
+                              stroke="#2563eb"
+                              strokeWidth={2}
+                              dot={false}
+                            />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </main>
       </div>
     </div>
   )
-})}
-          </div>
-        )}
-      </main>
+}
 
-      <button
-        onClick={() => {
-          if (showForm && !editingId) {
-            setShowForm(false)
-            resetForm()
-          } else {
-            resetForm()
-            setShowForm(true)
-          }
-        }}
-        className="fixed bottom-6 right-6 z-50 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-3 rounded-full shadow-lg flex items-center gap-2 transition"
-      >
-        {showForm && !editingId ? (
-          <>
-            <span className="text-xl leading-none">×</span>
-            <span>Close</span>
-          </>
-        ) : (
-          <>
-            <span className="text-xl leading-none">+</span>
-            <span>Add Patient</span>
-          </>
-        )}
-      </button>
-    </div>
+function SidebarLink({ icon, label, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      className="w-full flex items-center gap-3 text-sm text-slate-300 hover:text-white hover:bg-slate-800 px-4 py-2.5 transition text-left"
+    >
+      <span className="flex-shrink-0">{icon}</span>
+      <span className="font-medium">{label}</span>
+    </button>
   )
 }

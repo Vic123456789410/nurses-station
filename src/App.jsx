@@ -6,6 +6,7 @@ import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import PatientDetail from './pages/PatientDetail'
 import AlertBanner from './components/AlertBanner'
+import Manage from './pages/Manage'
 
 function App() {
   const [session, setSession] = useState(null)
@@ -40,6 +41,7 @@ function App() {
         <Route path="/" element={session ? <Navigate to="/dashboard" /> : <Login />} />
         <Route path="/dashboard" element={session ? <Dashboard /> : <Navigate to="/" />} />
         <Route path="/patient/:id" element={session ? <PatientDetail /> : <Navigate to="/" />} />
+        <Route path="/manage" element={session ? <Manage /> : <Navigate to="/" />} />
       </Routes>
     </BrowserRouter>
   )
