@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { useNavigate } from 'react-router-dom'
+import PageShell from '../components/PageShell'
 
 export default function Manage() {
   const navigate = useNavigate()
@@ -130,27 +131,19 @@ export default function Manage() {
   })
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      <header className="sticky top-0 z-40 bg-white shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center gap-4">
-          <button onClick={() => navigate('/dashboard')} className="text-slate-600 hover:text-slate-900 flex items-center gap-1">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-              <path d="M19 12H5M12 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            Back
-          </button>
-          <h1 className="text-xl font-bold text-slate-800">Manage Patients</h1>
+    <PageShell>
+      <header className="sticky top-0 z-30 bg-white shadow-sm">
+        <div className="px-6 py-4">
+          <h1 className="text-2xl font-bold text-slate-800">Manage Patients</h1>
+          <p className="text-xs text-slate-500 mt-0.5">Add, edit, or remove patient records</p>
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 py-6 pb-28">
+      <main className="px-6 py-6 pb-28">
         <div className="mb-4 relative">
           <svg
             className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"
           >
             <circle cx="11" cy="11" r="7" />
             <path d="M21 21l-4.35-4.35" strokeLinecap="round" />
@@ -170,73 +163,28 @@ export default function Manage() {
               {editingId ? 'Edit Patient' : 'Add New Patient'}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                placeholder="Patient name"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="border border-slate-300 rounded px-3 py-2"
-              />
-              <input
-                placeholder="Bed number (e.g. A-12)"
-                value={formData.bed_number}
-                onChange={(e) => setFormData({ ...formData, bed_number: e.target.value })}
-                required
-                className="border border-slate-300 rounded px-3 py-2"
-              />
-              <input
-                placeholder="Hospital ID (e.g. HSP-00123)"
-                value={formData.hospital_id}
-                onChange={(e) => setFormData({ ...formData, hospital_id: e.target.value })}
-                className="border border-slate-300 rounded px-3 py-2"
-              />
-              <input
-                type="number"
-                placeholder="Age"
-                value={formData.age}
-                onChange={(e) => setFormData({ ...formData, age: e.target.value })}
-                className="border border-slate-300 rounded px-3 py-2"
-              />
-              <input
-                type="number"
-                step="0.1"
-                placeholder="Weight (kg)"
-                value={formData.weight_kg}
-                onChange={(e) => setFormData({ ...formData, weight_kg: e.target.value })}
-                className="border border-slate-300 rounded px-3 py-2"
-              />
-              <select
-                value={formData.status}
-                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                className="border border-slate-300 rounded px-3 py-2"
-              >
+              <input placeholder="Patient name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="border border-slate-300 rounded px-3 py-2" />
+              <input placeholder="Bed number (e.g. A-12)" value={formData.bed_number} onChange={(e) => setFormData({ ...formData, bed_number: e.target.value })} required className="border border-slate-300 rounded px-3 py-2" />
+              <input placeholder="Hospital ID (e.g. HSP-00123)" value={formData.hospital_id} onChange={(e) => setFormData({ ...formData, hospital_id: e.target.value })} className="border border-slate-300 rounded px-3 py-2" />
+              <input type="number" placeholder="Age" value={formData.age} onChange={(e) => setFormData({ ...formData, age: e.target.value })} className="border border-slate-300 rounded px-3 py-2" />
+              <input type="number" step="0.1" placeholder="Weight (kg)" value={formData.weight_kg} onChange={(e) => setFormData({ ...formData, weight_kg: e.target.value })} className="border border-slate-300 rounded px-3 py-2" />
+              <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className="border border-slate-300 rounded px-3 py-2">
                 <option value="stable">Stable</option>
                 <option value="recovering">Recovering</option>
                 <option value="critical">Critical</option>
               </select>
             </div>
-            <textarea
-              placeholder="Condition / diagnosis notes"
-              value={formData.condition}
-              onChange={(e) => setFormData({ ...formData, condition: e.target.value })}
-              className="w-full border border-slate-300 rounded px-3 py-2"
-              rows={2}
-            />
+            <textarea placeholder="Condition / diagnosis notes" value={formData.condition} onChange={(e) => setFormData({ ...formData, condition: e.target.value })} className="w-full border border-slate-300 rounded px-3 py-2" rows={2} />
 
             {formError && (
-              <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded">
-                ⚠️ {formError}
-              </div>
+              <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded">⚠️ {formError}</div>
             )}
 
             <div className="flex gap-2">
               <button type="submit" className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded font-medium">
                 {editingId ? 'Update Patient' : 'Save Patient'}
               </button>
-              <button
-                type="button"
-                onClick={() => { setShowForm(false); resetForm() }}
-                className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded font-medium"
-              >
+              <button type="button" onClick={() => { setShowForm(false); resetForm() }} className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded font-medium">
                 Cancel
               </button>
             </div>
@@ -254,18 +202,10 @@ export default function Manage() {
             {filteredPatients.map((p) => {
               const isPending = p.pending || !p.name || p.name.trim() === ''
               return (
-                <div
-                  key={p.id}
-                  onClick={() => navigate(`/patient/${p.id}`)}
-                  className={`bg-white rounded-lg shadow p-4 cursor-pointer hover:shadow-md transition ${
-                    isPending ? 'border-2 border-amber-300' : ''
-                  }`}
-                >
+                <div key={p.id} onClick={() => navigate(`/patient/${p.id}`)} className={`bg-white rounded-lg shadow p-4 cursor-pointer hover:shadow-md transition ${isPending ? 'border-2 border-amber-300' : ''}`}>
                   <div className="flex justify-between items-start">
                     <div>
-                      <h3 className="font-bold text-lg text-slate-800">
-                        {isPending ? 'Unnamed patient' : p.name}
-                      </h3>
+                      <h3 className="font-bold text-lg text-slate-800">{isPending ? 'Unnamed patient' : p.name}</h3>
                       <p className="text-sm text-slate-500">
                         Bed {p.bed_number}
                         {p.hospital_id ? ` · ID ${p.hospital_id}` : ''}
@@ -273,39 +213,18 @@ export default function Manage() {
                       </p>
                     </div>
                     <div className="flex flex-col items-end gap-1">
-                      <span className={`text-xs px-2 py-1 rounded-full font-medium ${statusColors[p.status]}`}>
-                        {p.status}
-                      </span>
-                      {isPending && (
-                        <span className="text-xs px-2 py-1 rounded-full font-medium bg-amber-100 text-amber-800">
-                          Pending
-                        </span>
-                      )}
+                      <span className={`text-xs px-2 py-1 rounded-full font-medium ${statusColors[p.status]}`}>{p.status}</span>
+                      {isPending && <span className="text-xs px-2 py-1 rounded-full font-medium bg-amber-100 text-amber-800">Pending</span>}
                     </div>
                   </div>
                   {p.condition && <p className="mt-3 text-sm text-slate-600">{p.condition}</p>}
                   {p.weight_kg && <p className="mt-2 text-xs text-slate-500">⚖️ {p.weight_kg} kg</p>}
                   <div className="mt-4 flex justify-end gap-3">
                     {isPending && (
-                      <button
-                        onClick={(e) => { e.stopPropagation(); startEdit(p) }}
-                        className="text-amber-600 hover:text-amber-800 text-sm font-medium"
-                      >
-                        Complete
-                      </button>
+                      <button onClick={(e) => { e.stopPropagation(); startEdit(p) }} className="text-amber-600 hover:text-amber-800 text-sm font-medium">Complete</button>
                     )}
-                    <button
-                      onClick={(e) => { e.stopPropagation(); startEdit(p) }}
-                      className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); handleDelete(p.id) }}
-                      className="text-red-500 hover:text-red-700 text-sm font-medium"
-                    >
-                      Delete
-                    </button>
+                    <button onClick={(e) => { e.stopPropagation(); startEdit(p) }} className="text-blue-600 hover:text-blue-800 text-sm font-medium">Edit</button>
+                    <button onClick={(e) => { e.stopPropagation(); handleDelete(p.id) }} className="text-red-500 hover:text-red-700 text-sm font-medium">Delete</button>
                   </div>
                 </div>
               )
@@ -338,6 +257,6 @@ export default function Manage() {
           </>
         )}
       </button>
-    </div>
+    </PageShell>
   )
 }

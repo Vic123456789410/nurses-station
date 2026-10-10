@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { useNavigate } from 'react-router-dom'
+import PageShell from '../components/PageShell'
 
 export default function Devices() {
   const navigate = useNavigate()
@@ -126,55 +127,30 @@ export default function Devices() {
     fetchAll()
   }
 
-  return (
-    <div className="min-h-screen bg-slate-100">
-      <header className="sticky top-0 z-40 bg-white shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center gap-4">
-          <button
-            onClick={() => navigate('/dashboard')}
-            className="text-slate-600 hover:text-slate-900"
-          >
-            ← Back
-          </button>
-          <h1 className="text-xl font-bold text-slate-800">📡 Monitoring Devices</h1>
+    return (
+    <PageShell>
+      <header className="sticky top-0 z-30 bg-white shadow-sm">
+        <div className="px-6 py-4">
+          <h1 className="text-2xl font-bold text-slate-800">Devices</h1>
+          <p className="text-xs text-slate-500 mt-0.5">Manage bedside monitoring units</p>
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 py-6 pb-28">
-        <h2 className="text-2xl font-bold text-slate-800 mb-4">Bedside Units</h2>
-
+      <main className="px-6 py-6 pb-28">
         {showForm && (
           <form onSubmit={handleSubmit} className="bg-white p-4 rounded-lg shadow mb-6 space-y-3">
             <h3 className="font-semibold text-slate-800">Register New Device</h3>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                placeholder="Device ID (e.g. ESP32-A12)"
-                value={formData.device_id}
-                onChange={(e) => setFormData({ ...formData, device_id: e.target.value })}
-                required
-                className="border border-slate-300 rounded px-3 py-2"
-              />
-              <input
-                placeholder="Label (optional)"
-                value={formData.label}
-                onChange={(e) => setFormData({ ...formData, label: e.target.value })}
-                className="border border-slate-300 rounded px-3 py-2"
-              />
+              <input placeholder="Device ID (e.g. ESP32-A12)" value={formData.device_id} onChange={(e) => setFormData({ ...formData, device_id: e.target.value })} required className="border border-slate-300 rounded px-3 py-2" />
+              <input placeholder="Label (optional)" value={formData.label} onChange={(e) => setFormData({ ...formData, label: e.target.value })} className="border border-slate-300 rounded px-3 py-2" />
             </div>
 
             <div>
               <label className="block text-sm text-slate-600 mb-1">Assign to Patient</label>
-              <select
-                value={formData.patient_id}
-                onChange={(e) => setFormData({ ...formData, patient_id: e.target.value })}
-                className="w-full border border-slate-300 rounded px-3 py-2"
-              >
+              <select value={formData.patient_id} onChange={(e) => setFormData({ ...formData, patient_id: e.target.value })} className="w-full border border-slate-300 rounded px-3 py-2">
                 <option value="">— Unassigned —</option>
                 {patients.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} (Bed {p.bed_number})
-                  </option>
+                  <option key={p.id} value={p.id}>{p.name || `Unnamed (Bed ${p.bed_number})`} (Bed {p.bed_number})</option>
                 ))}
               </select>
             </div>
@@ -183,55 +159,27 @@ export default function Devices() {
               <p className="text-sm text-slate-600 mb-2">Alert thresholds (minutes without movement)</p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-500 mb-1">First alert</label>
-                  <input
-                    type="number"
-                    value={formData.immobility_threshold_minutes}
-                    onChange={(e) => setFormData({ ...formData, immobility_threshold_minutes: e.target.value })}
-                    className="w-full border border-slate-300 rounded px-3 py-2"
-                  />
+                  <label className="block text-xs text-slate-500 mb-1">First alert (max 240)</label>
+                  <input type="number" min="1" max="240" value={formData.immobility_threshold_minutes} onChange={(e) => setFormData({ ...formData, immobility_threshold_minutes: e.target.value })} className="w-full border border-slate-300 rounded px-3 py-2" />
                 </div>
                 <div>
                   <label className="block text-xs text-slate-500 mb-1">Urgent</label>
-                  <input
-                    type="number"
-                    value={formData.urgent_threshold_minutes}
-                    onChange={(e) => setFormData({ ...formData, urgent_threshold_minutes: e.target.value })}
-                    className="w-full border border-slate-300 rounded px-3 py-2"
-                  />
+                  <input type="number" min="1" value={formData.urgent_threshold_minutes} onChange={(e) => setFormData({ ...formData, urgent_threshold_minutes: e.target.value })} className="w-full border border-slate-300 rounded px-3 py-2" />
                 </div>
                 <div>
                   <label className="block text-xs text-slate-500 mb-1">Emergency</label>
-                  <input
-                    type="number"
-                    value={formData.emergency_threshold_minutes}
-                    onChange={(e) => setFormData({ ...formData, emergency_threshold_minutes: e.target.value })}
-                    className="w-full border border-slate-300 rounded px-3 py-2"
-                  />
+                  <input type="number" min="1" value={formData.emergency_threshold_minutes} onChange={(e) => setFormData({ ...formData, emergency_threshold_minutes: e.target.value })} className="w-full border border-slate-300 rounded px-3 py-2" />
                 </div>
               </div>
             </div>
 
             {formError && (
-              <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded">
-                ⚠️ {formError}
-              </div>
+              <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded">⚠️ {formError}</div>
             )}
 
             <div className="flex gap-2">
-              <button
-                type="submit"
-                className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded font-medium"
-              >
-                Register Device
-              </button>
-              <button
-                type="button"
-                onClick={() => { setShowForm(false); setFormError('') }}
-                className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded font-medium"
-              >
-                Cancel
-              </button>
+              <button type="submit" className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded font-medium">Register Device</button>
+              <button type="button" onClick={() => { setShowForm(false); setFormError('') }} className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded font-medium">Cancel</button>
             </div>
           </form>
         )}
@@ -253,42 +201,23 @@ export default function Devices() {
                       <h3 className="font-bold text-slate-800">{d.device_id}</h3>
                       {d.label && <p className="text-xs text-slate-500">{d.label}</p>}
                     </div>
-                    <span className={`text-xs px-2 py-1 rounded-full font-medium ${
-                      d.monitoring_enabled
-                        ? 'bg-green-100 text-green-800'
-                        : 'bg-slate-200 text-slate-600'
-                    }`}>
+                    <span className={`text-xs px-2 py-1 rounded-full font-medium ${d.monitoring_enabled ? 'bg-green-100 text-green-800' : 'bg-slate-200 text-slate-600'}`}>
                       {d.monitoring_enabled ? 'Active' : 'Paused'}
                     </span>
                   </div>
-
                   <p className="text-sm text-slate-600">
-                    {patient ? (
-                      <>👤 {patient.name} (Bed {d.bed_number})</>
-                    ) : (
-                      <span className="text-slate-400">Not assigned</span>
-                    )}
+                    {patient ? <>👤 {patient.name || 'Unnamed'} (Bed {d.bed_number})</> : <span className="text-slate-400">Not assigned</span>}
                   </p>
-
                   <div className="mt-3 pt-3 border-t text-xs text-slate-500 space-y-1">
                     <p>⏱ First alert: {d.immobility_threshold_minutes} min</p>
                     <p>⚠️ Urgent: {d.urgent_threshold_minutes} min</p>
                     <p>🚨 Emergency: {d.emergency_threshold_minutes} min</p>
                   </div>
-
                   <div className="mt-3 flex justify-end gap-3">
-                    <button
-                      onClick={() => toggleMonitoring(d)}
-                      className="text-xs text-amber-600 hover:text-amber-800 font-medium"
-                    >
+                    <button onClick={() => toggleMonitoring(d)} className="text-xs text-amber-600 hover:text-amber-800 font-medium">
                       {d.monitoring_enabled ? 'Pause' : 'Resume'}
                     </button>
-                    <button
-                      onClick={() => handleDelete(d.id)}
-                      className="text-xs text-red-500 hover:text-red-700 font-medium"
-                    >
-                      Delete
-                    </button>
+                    <button onClick={() => handleDelete(d.id)} className="text-xs text-red-500 hover:text-red-700 font-medium">Delete</button>
                   </div>
                 </div>
               )
@@ -302,17 +231,11 @@ export default function Devices() {
         className="fixed bottom-6 right-6 z-50 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-3 rounded-full shadow-lg flex items-center gap-2 transition"
       >
         {showForm ? (
-          <>
-            <span className="text-xl leading-none">×</span>
-            <span>Close</span>
-          </>
+          <><span className="text-xl leading-none">×</span><span>Close</span></>
         ) : (
-          <>
-            <span className="text-xl leading-none">+</span>
-            <span>Register Device</span>
-          </>
+          <><span className="text-xl leading-none">+</span><span>Register Device</span></>
         )}
       </button>
-    </div>
+    </PageShell>
   )
 }

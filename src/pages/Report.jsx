@@ -5,6 +5,7 @@ import {
   Tooltip, Legend, ResponsiveContainer
 } from 'recharts'
 import { supabase } from '../supabaseClient'
+import PageShell from '../components/PageShell'
 
 export default function Reports() {
   const navigate = useNavigate()
@@ -174,21 +175,16 @@ export default function Reports() {
     return `${h}h ${m % 60}m`
   }
 
-  return (
-    <div className="min-h-screen bg-slate-100">
-      <header className="sticky top-0 z-40 bg-white shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center gap-4">
-          <button
-            onClick={() => navigate('/dashboard')}
-            className="text-slate-600 hover:text-slate-900"
-          >
-            ← Back
-          </button>
-          <h1 className="text-xl font-bold text-slate-800">📊 Reports</h1>
+  r  return (
+    <PageShell>
+      <header className="sticky top-0 z-30 bg-white shadow-sm">
+        <div className="px-6 py-4">
+          <h1 className="text-2xl font-bold text-slate-800">Reports</h1>
+          <p className="text-xs text-slate-500 mt-0.5">Analytics and monitoring summaries</p>
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+      <main className="px-6 py-6 space-y-6">
         {/* Range selector */}
         <div className="bg-white p-2 rounded-lg shadow inline-flex gap-1">
           {[
@@ -408,7 +404,7 @@ export default function Reports() {
           </>
         )}
       </main>
-    </div>
+    </Pageshell> 
   )
 }
 

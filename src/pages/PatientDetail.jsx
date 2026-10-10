@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
+import PageShell from '../components/PageShell'
 
 export default function PatientDetail() {
   const { id } = useParams()
@@ -183,17 +184,11 @@ export default function PatientDetail() {
   const majorCount = recentRepos.filter((r) => r.event_type === 'major').length
   const minorCount = recentRepos.filter((r) => r.event_type === 'minor').length
 
-  return (
-    <div className="min-h-screen bg-slate-100">
+   return (
+    <PageShell>
       <header className="bg-white shadow-sm sticky top-0 z-30">
-        <div className="max-w-4xl mx-auto px-4 py-4 flex items-center gap-4">
-          <button
-            onClick={() => navigate('/dashboard')}
-            className="text-slate-600 hover:text-slate-900"
-          >
-            ← Back
-          </button>
-          <h1 className="text-xl font-bold text-slate-800">{patient.name}</h1>
+        <div className="px-6 py-4 flex items-center gap-4">
+          <h1 className="text-2xl font-bold text-slate-800">{patient.name || 'Unnamed patient'}</h1>
           <span className={`ml-auto text-xs px-2 py-1 rounded-full font-medium ${statusColors[patient.status]}`}>
             {patient.status}
           </span>
