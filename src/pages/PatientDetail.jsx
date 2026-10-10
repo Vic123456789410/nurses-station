@@ -488,6 +488,6 @@ export default function PatientDetail() {
           )}
         </div>
       </main>
-    </div>
+    </PageShell>
   )
 }
