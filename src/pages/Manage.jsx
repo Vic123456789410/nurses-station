@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { useNavigate } from 'react-router-dom'
 import PageShell from '../components/PageShell'
+import { useCurrentUser } from '../hooks/useCurrentUser'
 
 export default function Manage() {
   const navigate = useNavigate()
+  const { organizationId, loading: userLoading } = useCurrentUser()
   const [patients, setPatients] = useState([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -21,15 +23,18 @@ export default function Manage() {
     weight_kg: ''
   })
 
-  useEffect(() => {
-    fetchPatients()
-  }, [])
-
+    useEffect(() => {
+    if (organizationId) {
+      fetchPatients()
+    }
+  }, [organizationId])
   async function fetchPatients() {
+    if (!organizationId) return
     setLoading(true)
     const { data } = await supabase
       .from('patients')
       .select('*')
+      .eq('organization_id', organizationId)
       .order('bed_number', { ascending: true })
     setPatients(data || [])
     setLoading(false)
@@ -86,7 +91,8 @@ export default function Manage() {
       status: formData.status,
       hospital_id: formData.hospital_id.trim() || null,
       weight_kg: formData.weight_kg ? parseFloat(formData.weight_kg) : null,
-      pending: !formData.name.trim()
+      pending: !formData.name.trim(),
+      organization_id: organizationId
     }
 
     let error
@@ -191,7 +197,7 @@ export default function Manage() {
           </form>
         )}
 
-        {loading ? (
+        {(loading || userLoading) ? (
           <p className="text-slate-500">Loading patients...</p>
         ) : filteredPatients.length === 0 ? (
           <div className="bg-white p-8 rounded-lg shadow text-center text-slate-500">

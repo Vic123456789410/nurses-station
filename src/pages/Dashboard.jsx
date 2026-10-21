@@ -3,27 +3,30 @@ import { supabase } from '../supabaseClient'
 import { useNavigate } from 'react-router-dom'
 import { LineChart, Line, ResponsiveContainer, YAxis } from 'recharts'
 import PageShell from '../components/PageShell'
+import { useCurrentUser } from '../hooks/useCurrentUser'
 
 export default function Dashboard() {
   const navigate = useNavigate()
+  const { profile, organizationId, loading: userLoading } = useCurrentUser()
   const [patients, setPatients] = useState([])
   const [devices, setDevices] = useState([])
   const [readingsByPatient, setReadingsByPatient] = useState({})
   const [reposByPatient, setReposByPatient] = useState({})
   const [loading, setLoading] = useState(true)
-  const [profile, setProfile] = useState(null)
-  const [orgName, setOrgName] = useState('')
-  const [wardName, setWardName] = useState('')
   const [now, setNow] = useState(Date.now())
+
+  const orgName = profile?.organizations?.name || ''
+  const wardName = profile?.wards?.name || ''
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
   }, [])
 
-  useEffect(() => {
+   useEffect(() => {
+    if (!organizationId) return
+
     fetchAll()
-    loadProfile()
 
     const channel = supabase
       .channel('dashboard-readings')
@@ -35,39 +38,29 @@ export default function Dashboard() {
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [])
+  }, [organizationId])
 
-  async function loadProfile() {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
+    async function fetchAll() {
+    if (!organizationId) return
 
-    const { data: profileData } = await supabase
-      .from('user_profiles')
-      .select('*, organizations(name, type), wards(name)')
-      .eq('id', user.id)
-      .maybeSingle()
-
-    if (profileData) {
-      setProfile(profileData)
-      setOrgName(profileData.organizations?.name || '')
-      setWardName(profileData.wards?.name || '')
-    }
-  }
-
-  async function fetchAll() {
     const { data: patientsData } = await supabase
       .from('patients')
       .select('*')
+      .eq('organization_id', organizationId)
       .order('bed_number', { ascending: true })
     setPatients(patientsData || [])
 
-    const { data: devicesData } = await supabase.from('devices').select('*')
+    const { data: devicesData } = await supabase
+      .from('devices')
+      .select('*')
+      .eq('organization_id', organizationId)
     setDevices(devicesData || [])
 
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
     const { data: readingsData } = await supabase
       .from('readings')
       .select('patient_id, movement_score, recorded_at')
+      .eq('organization_id', organizationId)
       .gte('recorded_at', oneDayAgo)
       .order('recorded_at', { ascending: true })
 
@@ -84,6 +77,7 @@ export default function Dashboard() {
     const { data: reposData } = await supabase
       .from('repositioning_events')
       .select('patient_id, event_type, created_at')
+      .eq('organization_id', organizationId)
       .gte('created_at', oneDayAgo)
 
     const repoGrouped = {}

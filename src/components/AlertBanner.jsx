@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient'
+import { useCurrentUser } from '../hooks/useCurrentUser'
 
 export default function AlertBanner() {
+  const { organizationId, loading: userLoading } = useCurrentUser()
   const [alerts, setAlerts] = useState([])
   const audioRef = useRef(null)
 
@@ -24,18 +26,25 @@ export default function AlertBanner() {
     }
   }, [])
 
+  // Load and subscribe to alerts for THIS organization only
   useEffect(() => {
+    if (!organizationId) return
+
     loadAlerts()
 
     const channel = supabase
       .channel('alerts-realtime')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'alerts' },
+        { 
+          event: '*', 
+          schema: 'public', 
+          table: 'alerts',
+          filter: `organization_id=eq.${organizationId}` // <--- ONLY THIS ORG
+        },
         (payload) => {
           if (payload.eventType === 'INSERT') {
             setAlerts((prev) => [payload.new, ...prev])
-
             if (audioRef.current) {
               audioRef.current.currentTime = 0
               audioRef.current.play().catch(() => {})
@@ -58,12 +67,14 @@ export default function AlertBanner() {
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [])
+  }, [organizationId])
 
   async function loadAlerts() {
+    if (!organizationId) return
     const { data } = await supabase
       .from('alerts')
       .select('*')
+      .eq('organization_id', organizationId) // <--- ONLY THIS ORG
       .eq('acknowledged', false)
       .order('created_at', { ascending: false })
       .limit(5)
@@ -92,7 +103,8 @@ export default function AlertBanner() {
     return `${hours}h ago`
   }
 
-  if (alerts.length === 0) return null
+  // Don't render while loading or if no alerts
+  if (userLoading || alerts.length === 0) return null
 
   const severityStyles = {
     info: 'bg-blue-100 border-blue-400 text-blue-800',

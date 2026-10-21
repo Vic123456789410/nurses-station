@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 import PageShell from '../components/PageShell'
+import { useCurrentUser } from '../hooks/useCurrentUser'
 
 export default function PatientDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { organizationId, loading: userLoading } = useCurrentUser()
   const [patient, setPatient] = useState(null)
   const [device, setDevice] = useState(null)
   const [tasks, setTasks] = useState([])
@@ -31,24 +33,37 @@ export default function PatientDetail() {
   const [editError, setEditError] = useState('')
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    fetchAll()
-  }, [id])
+   useEffect(() => {
+    if (organizationId && id) {
+      fetchAll()
+    }
+  }, [id, organizationId])
 
   async function fetchAll() {
+    setLoading(true)
+
+      async function fetchAll() {
+    if (!organizationId) return
     setLoading(true)
 
     const { data: patientData } = await supabase
       .from('patients')
       .select('*')
       .eq('id', id)
-      .single()
+      .eq('organization_id', organizationId)
+      .maybeSingle()
     setPatient(patientData)
+
+    if (!patientData) {
+      setLoading(false)
+      return
+    }
 
     const { data: deviceData } = await supabase
       .from('devices')
       .select('*')
       .eq('patient_id', id)
+      .eq('organization_id', organizationId)
       .maybeSingle()
     setDevice(deviceData)
 
@@ -70,6 +85,7 @@ export default function PatientDetail() {
       .from('repositioning_events')
       .select('*')
       .eq('patient_id', id)
+      .eq('organization_id', organizationId)
       .order('created_at', { ascending: false })
       .limit(20)
     setRepos(repoData || [])
@@ -78,6 +94,7 @@ export default function PatientDetail() {
       .from('alerts')
       .select('*')
       .eq('patient_id', id)
+      .eq('organization_id', organizationId)
 
     const alerts = alertData || []
     const acknowledged = alerts.filter((a) => a.acknowledged)
@@ -93,6 +110,7 @@ export default function PatientDetail() {
       .from('readings')
       .select('*')
       .eq('patient_id', id)
+      .eq('organization_id', organizationId)
       .order('recorded_at', { ascending: false })
       .limit(1)
       .maybeSingle()
@@ -103,6 +121,7 @@ export default function PatientDetail() {
       .from('readings')
       .select('*')
       .eq('patient_id', id)
+      .eq('organization_id', organizationId)
       .gte('recorded_at', oneDayAgo)
       .order('recorded_at', { ascending: false })
     setReadings24h(recentReadings || [])
@@ -196,18 +215,20 @@ export default function PatientDetail() {
   async function logMajorRepositioning(e) {
     e.preventDefault()
     const { data: { user } } = await supabase.auth.getUser()
-    await supabase.from('repositioning_events').insert([{
+       await supabase.from('repositioning_events').insert([{
       patient_id: id,
       event_type: 'major',
       source: 'nurse',
       notes: repositionNote.trim() || 'Manual repositioning by nurse',
-      created_by: user.id
+      created_by: user.id,
+      organization_id: organizationId
     }])
+      
     setRepositionNote('')
     fetchAll()
   }
 
-  if (loading) {
+  if (loading||userLoading) {
     return (
       <PageShell>
         <div className="flex items-center justify-center min-h-screen">
@@ -577,4 +598,4 @@ export default function PatientDetail() {
       </main>
     </PageShell>
   )
-}
+}}

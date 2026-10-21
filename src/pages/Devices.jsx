@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { useNavigate } from 'react-router-dom'
 import PageShell from '../components/PageShell'
+import { useCurrentUser } from '../hooks/useCurrentUser'
 
 export default function Devices() {
   const navigate = useNavigate()
+  const { organizationId, loading: userLoading } = useCurrentUser()
   const [devices, setDevices] = useState([])
   const [patients, setPatients] = useState([])
   const [loading, setLoading] = useState(true)
@@ -19,22 +21,27 @@ export default function Devices() {
     emergency_threshold_minutes: 240
   })
 
-  useEffect(() => {
-    fetchAll()
-  }, [])
+   useEffect(() => {
+    if (organizationId) {
+      fetchAll()
+    } 
+  }, [organizationId])
 
-  async function fetchAll() {
+   async function fetchAll() {
+    if (!organizationId) return
     setLoading(true)
 
     const { data: devs } = await supabase
       .from('devices')
       .select('*')
+      .eq('organization_id', organizationId)
       .order('created_at', { ascending: false })
     setDevices(devs || [])
 
     const { data: pats } = await supabase
       .from('patients')
       .select('id, name, bed_number')
+      .eq('organization_id', organizationId)
       .order('bed_number', { ascending: true })
     setPatients(pats || [])
 
@@ -91,7 +98,8 @@ export default function Devices() {
     bed_number: bedNumber,
     immobility_threshold_minutes: first,
     urgent_threshold_minutes: urgent,
-    emergency_threshold_minutes: emergency
+    emergency_threshold_minutes: emergency,
+    organization_id: organizationId
   }])
 
   if (error) {
@@ -183,8 +191,7 @@ export default function Devices() {
             </div>
           </form>
         )}
-
-        {loading ? (
+        {(loading || userLoading) ? (
           <p className="text-slate-500">Loading devices...</p>
         ) : devices.length === 0 ? (
           <div className="bg-white p-8 rounded-lg shadow text-center text-slate-500">

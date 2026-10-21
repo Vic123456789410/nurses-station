@@ -5,8 +5,9 @@ import { supabase } from './supabaseClient'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import PatientDetail from './pages/PatientDetail'
-import AlertBanner from './components/AlertBanner'
 import Manage from './pages/Manage'
+import Reports from './pages/Reports'
+import AlertBanner from './components/AlertBanner'
 
 function App() {
   const [session, setSession] = useState(null)
@@ -36,12 +37,13 @@ function App() {
   return (
     <BrowserRouter>
       {session && <AlertBanner />}
-      <Routes>
-        <Route path="/devices" element={session ? <Devices /> : <Navigate to="/" />} />
+        <Routes>
         <Route path="/" element={session ? <Navigate to="/dashboard" /> : <Login />} />
         <Route path="/dashboard" element={session ? <Dashboard /> : <Navigate to="/" />} />
         <Route path="/patient/:id" element={session ? <PatientDetail /> : <Navigate to="/" />} />
+        <Route path="/devices" element={session ? <Devices /> : <Navigate to="/" />} />
         <Route path="/manage" element={session ? <Manage /> : <Navigate to="/" />} />
+        <Route path="/reports" element={session ? <Reports /> : <Navigate to="/" />} /> 
       </Routes>
     </BrowserRouter>
   )
