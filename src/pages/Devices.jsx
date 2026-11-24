@@ -14,13 +14,12 @@ export default function Devices() {
   const [now, setNow] = useState(() => Date.now())
   const [showForm, setShowForm] = useState(false)
   const [formError, setFormError] = useState('')
+  
   const [formData, setFormData] = useState({
     device_id: '',
     label: '',
     patient_id: '',
-    immobility_threshold_minutes: 120,
-    urgent_threshold_minutes: 180,
-    emergency_threshold_minutes: 240
+    immobility_threshold_minutes: 120
   })
 
   useEffect(() => {
@@ -51,7 +50,7 @@ export default function Devices() {
     }
   }, [organizationId])
 
-   async function fetchAll() {
+  async function fetchAll() {
     if (!organizationId) return
     setLoading(true)
 
@@ -72,79 +71,53 @@ export default function Devices() {
     setLoading(false)
   }
 
- async function handleSubmit(e) {
-  e.preventDefault()
-  setFormError('')
+  async function handleSubmit(e) {
+    e.preventDefault()
+    setFormError('')
 
-  const deviceId = formData.device_id.trim()
-  if (!deviceId) {
-    setFormError('Device ID is required')
-    return
-  }
-
-  const first = parseInt(formData.immobility_threshold_minutes)
-  const urgent = parseInt(formData.urgent_threshold_minutes)
-  const emergency = parseInt(formData.emergency_threshold_minutes)
-
-  // Validation: all must be positive numbers
-  if (isNaN(first) || isNaN(urgent) || isNaN(emergency)) {
-    setFormError('All thresholds must be valid numbers.')
-    return
-  }
-  if (first <= 0 || urgent <= 0 || emergency <= 0) {
-    setFormError('Thresholds must be greater than 0 minutes.')
-    return
-  }
-
-  // First alert must be ≤ 240 minutes (4 hours)
-  if (first > 240) {
-    setFormError('First alert threshold cannot exceed 240 minutes (4 hours).')
-    return
-  }
-
-  // Ordering: first < urgent < emergency
-  if (urgent <= first) {
-    setFormError('Urgent threshold must be greater than the first alert threshold.')
-    return
-  }
-  if (emergency <= urgent) {
-    setFormError('Emergency threshold must be greater than the urgent threshold.')
-    return
-  }
-
-  const selectedPatient = patients.find((p) => p.id === parseInt(formData.patient_id))
-  const bedNumber = selectedPatient?.bed_number || null
-
-  const { error } = await supabase.from('devices').insert([{
-    device_id: deviceId,
-    label: formData.label.trim() || null,
-    patient_id: formData.patient_id ? parseInt(formData.patient_id) : null,
-    bed_number: bedNumber,
-    immobility_threshold_minutes: first,
-    urgent_threshold_minutes: urgent,
-    emergency_threshold_minutes: emergency,
-    organization_id: organizationId
-  }])
-
-  if (error) {
-    if (error.code === '23505') {
-      setFormError(`Device ID "${deviceId}" already exists.`)
-    } else {
-      setFormError('Error: ' + error.message)
+    const deviceId = formData.device_id.trim()
+    if (!deviceId) {
+      setFormError('Device ID is required')
+      return
     }
-  } else {
-    setFormData({
-      device_id: '',
-      label: '',
-      patient_id: '',
-      immobility_threshold_minutes: 120,
-      urgent_threshold_minutes: 180,
-      emergency_threshold_minutes: 240
-    })
-    setShowForm(false)
-    fetchAll()
+
+    const firstThreshold = parseInt(formData.immobility_threshold_minutes)
+    if (isNaN(firstThreshold) || firstThreshold <= 0) {
+      setFormError('Threshold must be a valid number greater than 0.')
+      return
+    }
+
+    if (firstThreshold > 240) {
+      setFormError('First alert threshold cannot exceed 240 minutes (4 hours).')
+      return
+    }
+
+    // Note: We are NOT parsing patient_id as an int anymore because they are UUIDs
+    const { error } = await supabase.from('devices').insert([{
+      device_id: deviceId,
+      label: formData.label.trim() || null,
+      patient_id: formData.patient_id ? formData.patient_id : null,
+      immobility_threshold_minutes: firstThreshold,
+      organization_id: organizationId
+    }])
+
+    if (error) {
+      if (error.code === '23505') {
+        setFormError(`Device ID "${deviceId}" already exists.`)
+      } else {
+        setFormError('Error: ' + error.message)
+      }
+    } else {
+      setFormData({
+        device_id: '',
+        label: '',
+        patient_id: '',
+        immobility_threshold_minutes: 120
+      })
+      setShowForm(false)
+      fetchAll()
+    }
   }
-}
 
   async function handleDelete(id) {
     if (!confirm('Delete this device?')) return
@@ -159,7 +132,7 @@ export default function Devices() {
     fetchAll()
   }
 
-    return (
+  return (
     <PageShell>
       <header className="sticky top-0 z-30 bg-white shadow-sm">
         <div className="px-6 py-4">
@@ -173,7 +146,7 @@ export default function Devices() {
           <form onSubmit={handleSubmit} className="bg-white p-4 rounded-lg shadow mb-6 space-y-3">
             <h3 className="font-semibold text-slate-800">Register New Device</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input placeholder="Device ID (e.g. ESP32-A12)" value={formData.device_id} onChange={(e) => setFormData({ ...formData, device_id: e.target.value })} required className="border border-slate-300 rounded px-3 py-2" />
+              <input placeholder="Device ID (e.g. BED_01)" value={formData.device_id} onChange={(e) => setFormData({ ...formData, device_id: e.target.value })} required className="border border-slate-300 rounded px-3 py-2" />
               <input placeholder="Label (optional)" value={formData.label} onChange={(e) => setFormData({ ...formData, label: e.target.value })} className="border border-slate-300 rounded px-3 py-2" />
             </div>
 
@@ -182,25 +155,17 @@ export default function Devices() {
               <select value={formData.patient_id} onChange={(e) => setFormData({ ...formData, patient_id: e.target.value })} className="w-full border border-slate-300 rounded px-3 py-2">
                 <option value="">— Unassigned —</option>
                 {patients.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name || `Unnamed (Bed ${p.bed_number})`} (Bed {p.bed_number})</option>
+                  <option key={p.id} value={p.id}>{p.name || `Unnamed`} (Bed {p.bed_number})</option>
                 ))}
               </select>
             </div>
 
             <div className="border-t pt-3">
-              <p className="text-sm text-slate-600 mb-2">Alert thresholds (minutes without movement)</p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <p className="text-sm text-slate-600 mb-2">Alert threshold (minutes without movement)</p>
+              <div className="grid grid-cols-1 gap-3">
                 <div>
                   <label className="block text-xs text-slate-500 mb-1">First alert (max 240)</label>
                   <input type="number" min="1" max="240" value={formData.immobility_threshold_minutes} onChange={(e) => setFormData({ ...formData, immobility_threshold_minutes: e.target.value })} className="w-full border border-slate-300 rounded px-3 py-2" />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-500 mb-1">Urgent</label>
-                  <input type="number" min="1" value={formData.urgent_threshold_minutes} onChange={(e) => setFormData({ ...formData, urgent_threshold_minutes: e.target.value })} className="w-full border border-slate-300 rounded px-3 py-2" />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-500 mb-1">Emergency</label>
-                  <input type="number" min="1" value={formData.emergency_threshold_minutes} onChange={(e) => setFormData({ ...formData, emergency_threshold_minutes: e.target.value })} className="w-full border border-slate-300 rounded px-3 py-2" />
                 </div>
               </div>
             </div>
@@ -215,6 +180,7 @@ export default function Devices() {
             </div>
           </form>
         )}
+        
         {(loading || userLoading) ? (
           <p className="text-slate-500">Loading devices...</p>
         ) : devices.length === 0 ? (
@@ -243,13 +209,11 @@ export default function Devices() {
                     </div>
                   </div>
                   <p className="text-sm text-slate-600">
-                    {patient ? <>👤 {patient.name || 'Unnamed'} (Bed {d.bed_number})</> : <span className="text-slate-400">Not assigned</span>}
+                    {patient ? <>👤 {patient.name || 'Unnamed'} (Bed {patient.bed_number})</> : <span className="text-slate-400">Not assigned</span>}
                   </p>
                   <div className="mt-3 pt-3 border-t text-xs text-slate-500 space-y-1">
                     <p>Last seen: {formatDeviceLastSeen(d.last_seen_at)}</p>
-                    <p>⏱ First alert: {d.immobility_threshold_minutes} min</p>
-                    <p>⚠️ Urgent: {d.urgent_threshold_minutes} min</p>
-                    <p>🚨 Emergency: {d.emergency_threshold_minutes} min</p>
+                    <p>⏱ Alert threshold: {d.immobility_threshold_minutes} min</p>
                   </div>
                   <div className="mt-3 flex justify-end gap-3">
                     <button onClick={() => toggleMonitoring(d)} className="text-xs text-amber-600 hover:text-amber-800 font-medium">
