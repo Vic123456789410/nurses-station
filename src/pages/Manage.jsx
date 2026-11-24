@@ -23,11 +23,12 @@ export default function Manage() {
     weight_kg: ''
   })
 
-    useEffect(() => {
+  useEffect(() => {
     if (organizationId) {
       fetchPatients()
     }
   }, [organizationId])
+
   async function fetchPatients() {
     if (!organizationId) return
     setLoading(true)
@@ -146,7 +147,7 @@ export default function Manage() {
       </header>
 
       <main className="px-6 py-6 pb-28">
-        <div className="mb-4 relative">
+        <div className="mb-6 relative">
           <svg
             className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none"
             fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"
@@ -164,33 +165,61 @@ export default function Manage() {
         </div>
 
         {showForm && (
-          <form onSubmit={handleSubmit} className="bg-white p-4 rounded-lg shadow mb-6 space-y-3">
-            <h3 className="font-semibold text-slate-800">
+          <form onSubmit={handleSubmit} className="bg-white p-6 rounded-lg shadow-md mb-6 border border-slate-200">
+            <h3 className="font-bold text-lg text-slate-800 border-b pb-2 mb-4">
               {editingId ? 'Edit Patient' : 'Add New Patient'}
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input placeholder="Patient name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="border border-slate-300 rounded px-3 py-2" />
-              <input placeholder="Bed number (e.g. A-12)" value={formData.bed_number} onChange={(e) => setFormData({ ...formData, bed_number: e.target.value })} required className="border border-slate-300 rounded px-3 py-2" />
-              <input placeholder="Hospital ID (e.g. HSP-00123)" value={formData.hospital_id} onChange={(e) => setFormData({ ...formData, hospital_id: e.target.value })} className="border border-slate-300 rounded px-3 py-2" />
-              <input type="number" placeholder="Age" value={formData.age} onChange={(e) => setFormData({ ...formData, age: e.target.value })} className="border border-slate-300 rounded px-3 py-2" />
-              <input type="number" step="0.1" placeholder="Weight (kg)" value={formData.weight_kg} onChange={(e) => setFormData({ ...formData, weight_kg: e.target.value })} className="border border-slate-300 rounded px-3 py-2" />
-              <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className="border border-slate-300 rounded px-3 py-2">
-                <option value="stable">Stable</option>
-                <option value="recovering">Recovering</option>
-                <option value="critical">Critical</option>
-              </select>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-1">Patient Name</label>
+                <input placeholder="e.g. John Doe" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full border border-slate-300 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none" />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-1">Bed Number</label>
+                <input placeholder="e.g. 01" value={formData.bed_number} onChange={(e) => setFormData({ ...formData, bed_number: e.target.value })} required className="w-full border border-slate-300 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none" />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-1">Hospital ID</label>
+                <input placeholder="e.g. HSP-001" value={formData.hospital_id} onChange={(e) => setFormData({ ...formData, hospital_id: e.target.value })} className="w-full border border-slate-300 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none" />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-1">Age</label>
+                <input type="number" placeholder="e.g. 22" value={formData.age} onChange={(e) => setFormData({ ...formData, age: e.target.value })} className="w-full border border-slate-300 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none" />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-1">Weight (kg)</label>
+                <input type="number" step="0.1" placeholder="e.g. 55" value={formData.weight_kg} onChange={(e) => setFormData({ ...formData, weight_kg: e.target.value })} className="w-full border border-slate-300 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none" />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-1">Status</label>
+                <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className="w-full border border-slate-300 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+                  <option value="stable">Stable</option>
+                  <option value="recovering">Recovering</option>
+                  <option value="critical">Critical</option>
+                </select>
+              </div>
             </div>
-            <textarea placeholder="Condition / diagnosis notes" value={formData.condition} onChange={(e) => setFormData({ ...formData, condition: e.target.value })} className="w-full border border-slate-300 rounded px-3 py-2" rows={2} />
+
+            <div className="mb-4">
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Condition / Diagnosis</label>
+              <textarea placeholder="e.g. Cholera" value={formData.condition} onChange={(e) => setFormData({ ...formData, condition: e.target.value })} className="w-full border border-slate-300 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none" rows={2} />
+            </div>
 
             {formError && (
-              <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded">⚠️ {formError}</div>
+              <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-lg mb-4">⚠️ {formError}</div>
             )}
 
-            <div className="flex gap-2">
-              <button type="submit" className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded font-medium">
+            <div className="flex gap-3">
+              <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-lg font-semibold transition">
                 {editingId ? 'Update Patient' : 'Save Patient'}
               </button>
-              <button type="button" onClick={() => { setShowForm(false); resetForm() }} className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded font-medium">
+              <button type="button" onClick={() => { setShowForm(false); resetForm() }} className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-6 py-2.5 rounded-lg font-semibold transition">
                 Cancel
               </button>
             </div>
