@@ -3,6 +3,7 @@ import { supabase } from '../supabaseClient'
 import { useNavigate } from 'react-router-dom'
 import PageShell from '../components/PageShell'
 import { useCurrentUser } from '../hooks/useCurrentUser'
+import { formatDeviceLastSeen, isDeviceConnected } from '../deviceStatus'
 
 export default function Devices() {
   const navigate = useNavigate()
@@ -10,6 +11,7 @@ export default function Devices() {
   const [devices, setDevices] = useState([])
   const [patients, setPatients] = useState([])
   const [loading, setLoading] = useState(true)
+  const [now, setNow] = useState(() => Date.now())
   const [showForm, setShowForm] = useState(false)
   const [formError, setFormError] = useState('')
   const [formData, setFormData] = useState({
@@ -21,10 +23,32 @@ export default function Devices() {
     emergency_threshold_minutes: 240
   })
 
-   useEffect(() => {
-    if (organizationId) {
+  useEffect(() => {
+    if (!organizationId) return
+
+    fetchAll()
+
+    const channel = supabase
+      .channel(`devices-${organizationId}`)
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'devices', filter: `organization_id=eq.${organizationId}` },
+        () => {
+          setNow(Date.now())
+          fetchAll()
+        }
+      )
+      .subscribe()
+
+    const refreshInterval = setInterval(() => {
+      setNow(Date.now())
       fetchAll()
-    } 
+    }, 15000)
+
+    return () => {
+      clearInterval(refreshInterval)
+      supabase.removeChannel(channel)
+    }
   }, [organizationId])
 
    async function fetchAll() {
@@ -201,6 +225,7 @@ export default function Devices() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {devices.map((d) => {
               const patient = patients.find((p) => p.id === d.patient_id)
+              const connected = isDeviceConnected(d.last_seen_at, now)
               return (
                 <div key={d.id} className="bg-white rounded-lg shadow p-4">
                   <div className="flex justify-between items-start mb-2">
@@ -208,14 +233,20 @@ export default function Devices() {
                       <h3 className="font-bold text-slate-800">{d.device_id}</h3>
                       {d.label && <p className="text-xs text-slate-500">{d.label}</p>}
                     </div>
-                    <span className={`text-xs px-2 py-1 rounded-full font-medium ${d.monitoring_enabled ? 'bg-green-100 text-green-800' : 'bg-slate-200 text-slate-600'}`}>
-                      {d.monitoring_enabled ? 'Active' : 'Paused'}
-                    </span>
+                    <div className="flex flex-col items-end gap-1">
+                      <span className={`text-xs px-2 py-1 rounded-full font-medium ${connected ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-700'}`}>
+                        {connected ? 'Connected' : 'Offline'}
+                      </span>
+                      <span className={`text-xs px-2 py-1 rounded-full font-medium ${d.monitoring_enabled ? 'bg-blue-100 text-blue-800' : 'bg-slate-200 text-slate-600'}`}>
+                        {d.monitoring_enabled ? 'Monitoring active' : 'Monitoring paused'}
+                      </span>
+                    </div>
                   </div>
                   <p className="text-sm text-slate-600">
                     {patient ? <>👤 {patient.name || 'Unnamed'} (Bed {d.bed_number})</> : <span className="text-slate-400">Not assigned</span>}
                   </p>
                   <div className="mt-3 pt-3 border-t text-xs text-slate-500 space-y-1">
+                    <p>Last seen: {formatDeviceLastSeen(d.last_seen_at)}</p>
                     <p>⏱ First alert: {d.immobility_threshold_minutes} min</p>
                     <p>⚠️ Urgent: {d.urgent_threshold_minutes} min</p>
                     <p>🚨 Emergency: {d.emergency_threshold_minutes} min</p>

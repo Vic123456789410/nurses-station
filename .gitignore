@@ -12,6 +12,7 @@ node_modules
 dist
 dist-ssr
 *.local
+firmware/esp32/secrets.h
 
 # Editor directories and files
 .vscode/*

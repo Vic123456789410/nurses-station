@@ -5,7 +5,7 @@ export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
-  const [accountType, setAccountType] = useState('hospital') // 'hospital' | 'personal'
+  const [accountType, setAccountType] = useState('personal') // 'hospital' | 'personal'
   const [organizations, setOrganizations] = useState([])
   const [wards, setWards] = useState([])
   const [selectedOrg, setSelectedOrg] = useState('')
@@ -58,7 +58,18 @@ export default function Login() {
       }
 
       // Create the auth user
-      const { data, error } = await supabase.auth.signUp({ email, password })
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            full_name: fullName.trim(),
+            account_type: accountType,
+            organization_id: accountType === 'hospital' ? selectedOrg : null,
+            ward_id: accountType === 'hospital' ? selectedWard : null
+          }
+        }
+      })
 
       if (error) {
         setMessage('❌ ' + error.message)
@@ -66,38 +77,9 @@ export default function Login() {
         return
       }
 
-      // Create their profile
-      const userId = data?.user?.id
-      if (userId) {
-        let orgId = null
-        let wardId = null
-
-        if (accountType === 'personal') {
-          // Find or create the "Personal Use" organization
-          const personalOrg = organizations.find((o) => o.type === 'personal')
-          orgId = personalOrg?.id || null
-        } else {
-          orgId = selectedOrg ? parseInt(selectedOrg) : null
-          wardId = selectedWard ? parseInt(selectedWard) : null
-        }
-
-        const { error: profileError } = await supabase.from('user_profiles').insert([{
-          id: userId,
-          full_name: fullName.trim(),
-          organization_id: orgId,
-          ward_id: wardId,
-          role: accountType === 'personal' ? 'personal' : 'nurse'
-        }])
-
-        if (profileError) {
-          console.warn('Profile creation warning:', profileError.message)
-          setMessage('⚠️ Account created, but profile setup failed. You can still use the app.')
-          setLoading(false)
-          return
-        }
-      }
-
-      setMessage('✅ Account created! Welcome.')
+      setMessage(data.session
+        ? '✅ Account created! Welcome.'
+        : '✅ Account created! Check your email to confirm your account, then sign in.')
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) setMessage('❌ ' + error.message)

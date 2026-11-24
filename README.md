@@ -8,11 +8,12 @@ A web-based nurses station application for monitoring patient immobility and ale
 
 ## Features
 
-- User authentication for nursing staff
+- Self-service accounts for nursing staff and personal caregivers
 - Patient management with unique bed assignments
 - Task tracking per patient (repositioning schedules)
 - Shift notes for continuity of care
 - Real-time alerts across devices using WebSockets
+- Live device connection status, voltage, and movement readings
 - Mobile responsive design
 
 ## Tech Stack
@@ -33,6 +34,12 @@ A web-based nurses station application for monitoring patient immobility and ale
 - `tasks` — per-patient tasks with completion tracking
 - `notes` — timestamped shift notes
 - `alerts` — real-time broadcasts with severity levels
+
+Apply the SQL in `supabase/migrations` to your Supabase project before using the app. New accounts automatically receive a profile and workspace, including when email confirmation is enabled. Personal accounts get a private workspace; facility accounts join the selected facility.
+
+## ESP32 Piezo Sensor
+
+The ESP32 piezo pad firmware and Supabase Edge Function are in [firmware/esp32](./firmware/esp32/README.md). The firmware expects a protected, conditioned analog signal on GPIO 32; do not connect a bare piezo disc directly to the ESP32.
 
 ## Running Locally
 

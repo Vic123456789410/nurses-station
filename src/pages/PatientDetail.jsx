@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 import PageShell from '../components/PageShell'
 import { useCurrentUser } from '../hooks/useCurrentUser'
+import { formatDeviceLastSeen, isDeviceConnected } from '../deviceStatus'
 
 export default function PatientDetail() {
   const { id } = useParams()
@@ -10,6 +11,7 @@ export default function PatientDetail() {
   const { organizationId, loading: userLoading } = useCurrentUser()
   const [patient, setPatient] = useState(null)
   const [device, setDevice] = useState(null)
+  const [now, setNow] = useState(() => Date.now())
   const [tasks, setTasks] = useState([])
   const [notes, setNotes] = useState([])
   const [repos, setRepos] = useState([])
@@ -38,6 +40,31 @@ export default function PatientDetail() {
       fetchAll()
     }
   }, [id, organizationId])
+
+   useEffect(() => {
+     const interval = setInterval(() => setNow(Date.now()), 5000)
+     return () => clearInterval(interval)
+   }, [])
+
+   useEffect(() => {
+     if (!device?.id || !organizationId) return
+
+     const channel = supabase
+       .channel(`patient-device-${device.id}`)
+       .on(
+         'postgres_changes',
+         { event: 'UPDATE', schema: 'public', table: 'devices', filter: `id=eq.${device.id}` },
+         ({ new: updatedDevice }) => {
+           setDevice(updatedDevice)
+           setNow(Date.now())
+         }
+       )
+       .subscribe()
+
+     return () => {
+       supabase.removeChannel(channel)
+     }
+   }, [device?.id, organizationId])
 
   async function fetchAll() {
     setLoading(true)
@@ -395,6 +422,13 @@ export default function PatientDetail() {
                     {device.monitoring_enabled ? 'Active' : 'Paused'}
                   </span>
                 </div>
+                <div>
+                  <span className="text-slate-500">Connection:</span>{' '}
+                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${isDeviceConnected(device.last_seen_at, now) ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-700'}`}>
+                    {isDeviceConnected(device.last_seen_at, now) ? 'Connected' : 'Offline'}
+                  </span>
+                </div>
+                <div><span className="text-slate-500">Last seen:</span> <span className="font-medium">{formatDeviceLastSeen(device.last_seen_at)}</span></div>
                 <div className="pt-2 mt-2 border-t space-y-1 text-xs text-slate-500">
                   <div>⏱ First alert: {device.immobility_threshold_minutes} min</div>
                   <div>⚠️ Urgent: {device.urgent_threshold_minutes} min</div>
